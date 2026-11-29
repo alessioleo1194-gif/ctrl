@@ -270,3 +270,16 @@ test('PDF: rifiuta nome sbagliato, file non PDF, tipo/produzione inesistenti e c
   env.state.driveFail = false;
   assert.equal(rows(env, 'allegati').length, 1); // solo l'intestazione: nessun allegato registrato
 });
+
+test('Material List · Ritiro: la spunta "preso" si salva e si rilegge; valori strani diventano vuoti', () => {
+  const env = boot();
+  const p = assicura(env);
+  const dati = { sezioni: [{ id: 's1', nome: 'MAIN', righe: [
+    { id: 'm1', voce: 'Mixer', qta: '1', note: '', preso: '1' },
+    { id: 'm2', voce: 'DI Box', qta: '4', note: '', preso: true },
+    { id: 'm3', voce: 'Cavo XLR', qta: '10', note: '', preso: '<script>' },
+    { id: 'm4', voce: 'Asta', qta: '2', note: '' }] }] };
+  ok(salvaDoc(env, p.id, 'materiali', '0', dati));
+  const r = ok(get(env, p.id, 'materiali'));
+  assert.deepEqual(r.dati.sezioni[0].righe.map(x => x.preso), ['1', '1', '', '']);
+});

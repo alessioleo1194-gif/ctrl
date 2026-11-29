@@ -731,3 +731,33 @@ button.link { border: 0; background: none; padding: 0; font: inherit; font-weigh
 
 .corr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 4px; }
 .corr .alert-lv { flex: 1 1 100%; }
+
+/* ---------- Material List · modalità Ritiro (checklist sul posto) ---------- */
+.foglio.materiali.ritiro { display: grid; gap: 12px; }
+.rit-testa { display: grid; gap: 10px; }
+.rit-prog { display: grid; gap: 6px; }
+.rit-conta { display: flex; justify-content: space-between; align-items: baseline; }
+.rit-conta b { font-size: 22px; }
+.rit-track { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.rit-track i { display: block; height: 100%; background: var(--mat); border-radius: 3px; transition: width .2s; }
+.rit-filtri { justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.rit-filtri .chips { margin-top: 0; }
+.rit-avviso { display: flex; gap: 8px; align-items: center; }
+.rit-avviso svg { width: 18px; height: 18px; flex: none; }
+.rit-sez { padding: 0 14px 4px; }
+.rit-loc { display: flex; justify-content: space-between; padding: 14px 0 8px; font: 700 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.rit-vuoto { margin: 4px 0 12px; }
+.rit-voce {
+  display: grid; grid-template-columns: 28px 44px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; min-height: 56px;
+  padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; text-align: left; font: inherit; cursor: pointer;
+}
+.rit-voce:disabled { cursor: default; }
+.rit-cb { width: 26px; height: 26px; border-radius: 7px; border: 2px solid var(--line-strong); display: grid; place-items: center; }
+.rit-voce.ok .rit-cb { background: var(--ok); border-color: var(--ok); }
+.rit-voce.ok .rit-cb::after { content: ""; width: 7px; height: 12px; border: solid var(--surface); border-width: 0 2.5px 2.5px 0; transform: translate(0, -1px) rotate(45deg); }
+.rit-voce.pend .rit-cb { border-style: dashed; border-color: var(--warn); }
+.rit-q { font-weight: 700; font-size: 14px; text-align: right; }
+.rit-v { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.rit-v small { display: block; font-weight: 400; color: var(--mute); font-size: 12.5px; }
+.rit-v small.rit-pend { color: var(--warn); font-weight: 600; }
+.rit-voce.ok .rit-q, .rit-voce.ok .rit-v { opacity: .45; text-decoration: line-through; }

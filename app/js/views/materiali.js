@@ -9,7 +9,13 @@ export function renderMateriali(main, produzioneId) { return apriFoglio(main, pr
 
 const nuovaVoce = () => ({ id: nuovoId('m'), voce: '', qta: '', note: '' });
 const voceVuota = (x) => !x.voce && !x.qta && !x.note;
-const copiaVoce = (x) => ({ ...x, id: nuovoId('m') });
+const copiaVoce = (x) => ({ ...x, id: nuovoId('m'), preso: '' });   // una copia non è ancora stata ritirata
+const contaVoce = (x) => !!(x.voce || '').trim();
+
+/** Modalità scelta per questa scheda su questo dispositivo: chi torna sul posto ritrova la checklist. */
+const chiaveModo = (id) => 'ctrl-ritiro-' + id;
+function leggiModo(id) { try { return localStorage.getItem(chiaveModo(id)) === '1'; } catch { return false; } }
+function scriviModo(id, on) { try { if (on) localStorage.setItem(chiaveModo(id), '1'); else localStorage.removeItem(chiaveModo(id)); } catch { /* resta per questa apertura */ } }
 
 function crea(r, modifica) {
   const prod = r.produzione, eventi = r.eventi;
@@ -17,8 +23,14 @@ function crea(r, modifica) {
   const libreria = r.suggerimenti || [];     // materiali già usati in altre produzioni: un aiuto, non un obbligo
   let lingua = 'en';
   let notifica = () => {};
+  let spunta = () => {};                     // salva senza segnare il PDF da aggiornare: le spunte non sono nel PDF
   let griglie = [];                          // { sezione, griglia }
   let contenitore = null;
+  let ritiro = leggiModo(prod.id);           // Modifica (foglio) o Ritiro (checklist sul posto)
+  let soloDaPrendere = false;
+  let rete = 'ok';                           // stato del salvataggio: le spunte non ancora salvate si segnano
+  const inAttesa = new Set();                // id delle righe spuntate/tolte e non ancora salvate
+  let selModo = null;
 
   const sezioneVuota = () => ({ id: nuovoId('s'), nome: '', righe: [] });
   if (!dati.sezioni.length) dati.sezioni.push(sezioneVuota());
@@ -74,7 +86,67 @@ function crea(r, modifica) {
     return h('div', { class: 'sez-banda' }, nome, modifica ? [duplica, elimina] : null);
   }
 
+  /* ── Ritiro: la lista come checklist da usare sul posto ─────────────────────────────────────────── */
+  function disegnaRitiro() {
+    griglie.forEach(x => x.griglia.distruggi()); griglie = [];
+    const voci = tutte().filter(contaVoce);
+    const prese = voci.filter(x => x.preso).length;
+    const barra = h('div', { class: 'rit-prog' },
+      h('div', { class: 'rit-conta' }, h('span', { class: 'help' }, 'Presi'), h('span', { 'aria-label': `${prese} presi su ${voci.length}` }, h('b', { class: 'mono' }, String(prese)), h('span', { class: 'mono help' }, ' / ' + voci.length))),
+      h('div', { class: 'rit-track', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(voci.length), 'aria-valuenow': String(prese) },
+        h('i', { style: { width: (voci.length ? Math.round(prese / voci.length * 100) : 0) + '%' } })));
+    const filtro = h('div', { class: 'chips', role: 'group', 'aria-label': 'Filtro' },
+      h('button', { class: 'chip-t', type: 'button', 'aria-pressed': String(!soloDaPrendere), onclick: () => { soloDaPrendere = false; disegna(); } }, 'Tutto'),
+      h('button', { class: 'chip-t', type: 'button', 'aria-pressed': String(soloDaPrendere), onclick: () => { soloDaPrendere = true; disegna(); } }, 'Da prendere · ' + (voci.length - prese)));
+    let armato = false;
+    const azzera = modifica && prese ? h('button', { class: 'btn ghost sm', type: 'button', onclick: (e) => {
+      if (!armato) {
+        armato = true; e.currentTarget.textContent = 'Conferma: azzera ' + prese;
+        setTimeout(() => { if (azzera.isConnected) { armato = false; azzera.textContent = 'Azzera spunte'; } }, 3500); return;
+      }
+      tutte().forEach(x => { if (x.preso) { x.preso = ''; inAttesa.add(x.id); } });
+      spunta(); disegna();
+    } }, 'Azzera spunte') : null;
+    const sezioni = dati.sezioni.map(s => {
+      const qui = s.righe.filter(contaVoce);
+      if (!qui.length) return null;
+      const mostrate = soloDaPrendere ? qui.filter(x => !x.preso) : qui;
+      return h('section', { class: 'card rit-sez' },
+        h('div', { class: 'rit-loc' }, h('span', {}, s.nome || 'Location'), h('span', { class: 'mono' }, qui.filter(x => x.preso).length + ' / ' + qui.length)),
+        mostrate.length ? mostrate.map(x => voceRitiro(x)) : h('p', { class: 'help rit-vuoto' }, 'Tutto preso qui.'));
+    }).filter(Boolean);
+    const avviso = inAttesa.size && (rete === 'attesa' || rete === 'errore')
+      ? h('div', { class: 'alert-lv lv-arancio rit-avviso', role: 'status' }, icon('warn'), (inAttesa.size === 1 ? '1 spunta non salvata' : inAttesa.size + ' spunte non salvate') + (rete === 'attesa' ? ': senza connessione, riprovo da solo.' : ': il salvataggio non è riuscito.'))
+      : null;
+    contenitore.replaceChildren(...[
+      h('div', { class: 'rit-testa' }, barra, h('div', { class: 'row rit-filtri' }, filtro, azzera)),
+      avviso,
+      ...(sezioni.length ? sezioni : [h('div', { class: 'card' }, h('div', { class: 'in help' }, 'La lista è vuota: scrivi le voci in Modifica.'))])
+    ].filter(Boolean));
+  }
+
+  function voceRitiro(x) {
+    const nonSalvata = inAttesa.has(x.id) && (rete === 'attesa' || rete === 'errore');
+    return h('button', {
+      class: 'rit-voce' + (x.preso ? ' ok' : '') + (nonSalvata ? ' pend' : ''), type: 'button', role: 'checkbox', 'aria-checked': String(!!x.preso),
+      'data-id': x.id, disabled: !modifica,
+      onclick: () => { x.preso = x.preso ? '' : '1'; inAttesa.add(x.id); spunta(); disegna(); }
+    },
+    h('span', { class: 'rit-cb', 'aria-hidden': 'true' }),
+    h('span', { class: 'rit-q mono' }, x.qta ? x.qta + '×' : ''),
+    h('span', { class: 'rit-v' }, x.voce, x.note ? h('small', {}, x.note) : null, nonSalvata ? h('small', { class: 'rit-pend' }, 'non salvato') : null));
+  }
+
+  function cambiaModo(on) {
+    if (ritiro === on) return;
+    ritiro = on; scriviModo(prod.id, on);
+    if (selModo) selModo.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.modo === 'ritiro') === on)));
+    disegna();
+  }
+
   function disegna() {
+    contenitore.classList.toggle('ritiro', ritiro);
+    if (ritiro) return disegnaRitiro();
     griglie.forEach(x => x.griglia.distruggi());
     griglie = dati.sezioni.map(s => ({ sezione: s, griglia: griglia(s) }));
     const nuova = h('input', { class: 'sez-nome nuova', type: 'text', placeholder: '+ New location: write its name and press Enter', 'aria-label': 'New location name', autocomplete: 'off' });
@@ -103,7 +175,19 @@ function crea(r, modifica) {
     dati: pulito,
     corpo: () => { contenitore = h('div', { class: 'foglio materiali' }); disegna(); return contenitore; },
     aggancia: (f) => { notifica = f; },
-    strumenti: () => [],
+    agganciaSpunta: (f) => { spunta = f; },
+    suStato: (st) => {
+      const prima = rete;
+      rete = st.tipo;
+      if (st.tipo === 'ok') inAttesa.clear();
+      if (ritiro && contenitore && (prima !== rete) && (inAttesa.size || st.tipo === 'ok')) disegna();
+    },
+    strumenti: () => {
+      selModo = h('div', { class: 'seg', role: 'group', 'aria-label': 'Modalità della lista' },
+        h('button', { type: 'button', 'data-modo': 'modifica', 'aria-pressed': String(!ritiro), onclick: () => cambiaModo(false) }, 'Modifica'),
+        h('button', { type: 'button', 'data-modo': 'ritiro', 'aria-pressed': String(ritiro), onclick: () => cambiaModo(true) }, 'Ritiro'));
+      return [selModo];
+    },
     lingua: () => lingua,
     impostaLingua: (lg) => { lingua = lg; },
     costruisci: (lg) => costruisciMateriali(prod, eventi, pulito(), { lingua: lg }),

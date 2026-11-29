@@ -2301,7 +2301,8 @@ var Documenti = (function () {
           id: idv(s.id, si, 's'), nome: t(s.nome, 80),
           righe: lista(s.righe, 500).map(function (r, i) {
             r = r || {};
-            return { id: idv(r.id, i, 'm'), voce: t(r.voce, 120), qta: t(r.qta, 12), unita: t(r.unita, 20), note: t(r.note, 300) };
+            // preso: spunta della modalità Ritiro ('1' = già ritirato), salvata col documento ma assente dal PDF
+            return { id: idv(r.id, i, 'm'), voce: t(r.voce, 120), qta: t(r.qta, 12), unita: t(r.unita, 20), note: t(r.note, 300), preso: Util.bool(r.preso) ? '1' : '' };
           })
         };
       })

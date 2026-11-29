@@ -29,10 +29,11 @@ export async function apriFoglio(main, produzioneId, tipo, tipoFoglio) {
   const stato = h('span', { class: 'save-ind', 'data-stato': 'ok', role: 'status' }, modifica ? 'Tutto salvato' : 'Sola lettura');
   const saver = modifica ? creaSalvataggio({
     produzioneId, tipo, versione: r.versione, dati: foglio.dati(), prendiDati: () => foglio.dati(),
-    onStato: (s) => { stato.textContent = s.testo + (pdfSporco && s.tipo === 'ok' ? ' · PDF da aggiornare: si aggiorna da solo quando generi il documento o esci dal foglio' : ''); stato.dataset.stato = s.tipo; },
+    onStato: (s) => { foglio.suStato && foglio.suStato(s); stato.textContent = s.testo + (pdfSporco && s.tipo === 'ok' ? ' · PDF da aggiornare: si aggiorna da solo quando generi il documento o esci dal foglio' : ''); stato.dataset.stato = s.tipo; },
     onRemoto: (unito) => { foglio.ricarica(unito); }
   }) : null;
   foglio.aggancia(() => { pdfSporco = true; saver && saver.modificato(); });
+  if (foglio.agganciaSpunta) foglio.agganciaSpunta(() => { saver && saver.modificato(); });   // spunte del Ritiro: salvate, ma il PDF non cambia
 
   const finestra = (e) => { if (saver && saver.inSospeso()) { e.preventDefault(); e.returnValue = ''; } };
   window.addEventListener('beforeunload', finestra);
