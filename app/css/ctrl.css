@@ -89,6 +89,18 @@ a { color: var(--accent); }
   padding: calc(10px + var(--top)) 16px 10px; background: var(--surface); border-bottom: 1px solid var(--line);
 }
 .topbar .grow { flex: 1; }
+/* nuova versione di CTRL pronta: barra fissa in basso, sopra tutto (anche il pulsante Nuovo evento) */
+.upd {
+  position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); bottom: calc(16px + var(--bottom));
+  width: min(640px, calc(100vw - 32px)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding: 12px 14px; background: var(--accent-soft); color: var(--text); border: 1px solid var(--accent);
+  border-radius: var(--radius); box-shadow: var(--shadow); font-size: 14px;
+}
+.upd b { font-weight: 600; }
+.upd > svg { width: 20px; height: 20px; flex: none; color: var(--accent); }
+body.con-upd #app { padding-bottom: 140px; }   /* la barra non copre mai la fine della pagina (es. Salva note) */
+.upd .grow { flex: 1 1 220px; }
+@media (max-width: 520px) { .upd .grow { flex-basis: calc(100% - 32px); } .upd .btn.primary { margin-left: 28px; } }
 .iconbtn {
   display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0 10px;
   border: 1px solid transparent; border-radius: var(--radius-s); background: none; cursor: pointer; color: var(--text);

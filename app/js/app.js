@@ -104,6 +104,46 @@ function topbar() {
   );
 }
 
+/* ── Nuova versione di CTRL ──────────────────────────────────────────────────────────────────────────────
+ * Il service worker scarica la versione nuova in background; la pagina aperta però ha ancora il codice vecchio.
+ * Quando il nuovo service worker prende il controllo compare una barra in basso (fuori dalla testata, così non sposta
+ * elenco e fogli che si agganciano sotto di essa): "Aggiorna" ricarica, ma solo se non ci sono modifiche aperte
+ * (note in scrittura, finestra di modifica, foglio non ancora salvato). */
+let versioneNuova = false;
+let rimandata = false;   // "Più tardi": non ricompare fino alla prossima apertura
+const sospesi = new Set();
+
+/** Una schermata con salvataggi propri (es. i fogli) dice qui se ha qualcosa non ancora salvato. Restituisce la funzione per togliersi. */
+export function inSospeso(fn) { sospesi.add(fn); return () => sospesi.delete(fn); }
+
+function modificheAperte() {
+  if (document.querySelector('dialog[open]')) return true;
+  const campi = [...root.querySelectorAll('main textarea, main input')].filter(el => el.type !== 'search' && el.type !== 'file' && !el.closest('.pane-list'));
+  if (campi.some(el => (el.type === 'checkbox' || el.type === 'radio') ? el.checked !== el.defaultChecked : el.value !== el.defaultValue)) return true;
+  return [...sospesi].some(f => { try { return !!f(); } catch { return false; } });
+}
+
+function barraVersione() {
+  const msg = h('span', { class: 'grow' }, h('b', {}, 'Nuova versione di CTRL disponibile.'), ' Aggiorna per vedere le ultime modifiche.');
+  const bar = h('div', { class: 'upd', role: 'status', 'aria-live': 'polite' },
+    icon('sync'), msg,
+    h('button', { class: 'btn sm primary', type: 'button', onclick: () => {
+      if (modificheAperte()) {
+        msg.replaceChildren(h('b', {}, 'Hai modifiche non salvate.'), ' Salvale (o annullale), poi premi di nuovo Aggiorna.');
+        return;
+      }
+      location.reload();
+    } }, 'Aggiorna'),
+    h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { rimandata = true; bar.remove(); document.body.classList.remove('con-upd'); } }, 'Più tardi'));
+  return bar;
+}
+
+export function segnalaVersioneNuova() {
+  if (versioneNuova) return;
+  versioneNuova = true;
+  if (!rimandata && !document.querySelector('.upd')) { document.body.append(barraVersione()); document.body.classList.add('con-upd'); }
+}
+
 async function logout() {
   try { await api('auth.logout', {}); } catch { /* si esce comunque */ }
   session.token = '';
@@ -272,8 +312,20 @@ async function afterLogin() {
 
 window.addEventListener('hashchange', route);
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
+/**
+ * Service worker: cache dell'interfaccia e avviso di versione nuova. Il browser controlla sw.js a ogni apertura;
+ * un'app tenuta aperta (telefono) lo ricontrolla quando torna in primo piano e ogni 30 minuti.
+ * `window.__CTRL_SW__` sostituisce il service worker vero nei test (come `__CTRL_API__` per il server).
+ */
+const sw = window.__CTRL_SW__ || ('serviceWorker' in navigator && location.protocol === 'https:' ? navigator.serviceWorker : null);
+if (sw) {
+  const giaControllata = !!sw.controller;   // alla prima installazione non c'è nulla di vecchio da aggiornare
+  sw.addEventListener('controllerchange', () => { if (giaControllata) segnalaVersioneNuova(); });
+  sw.register('/sw.js').then(reg => {
+    const controlla = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') controlla(); });
+    setInterval(controlla, 30 * 60 * 1000);
+  }).catch(() => {});
 }
 
 start();

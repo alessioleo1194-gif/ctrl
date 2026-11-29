@@ -1,12 +1,18 @@
 # Registro delle modifiche
 
-## 0.13.3 · L'anteprima in elenco segue subito le modifiche (in corso)
+## 0.13.3 · L'anteprima in elenco segue subito le modifiche, avviso di nuova versione
 
 - **Correzione**: dopo una modifica all'evento (Modifica, orari della giornata, note, scelte sul Calendar, archiviazione) l'elenco restava con i dati vecchi
   finché non si cambiava schermata o arrivava la rilettura periodica. Causa: `upsertEvent` aggiornava i dati in memoria senza ridisegnare l'elenco
   (lo facevano solo staff e allegati). Ora l'elenco si ridisegna subito, una volta sola anche se arrivano più salvataggi insieme, e solo se cambia qualcosa che l'anteprima mostra.
   Sul computer si vede accanto al dettaglio, sul telefono è già aggiornato al ritorno all'elenco. Nessuna modifica al server.
-- Test: `anteprima-aggiornata.spec.mjs` (titolo, luogo e Load-in/Load-out in elenco senza ricaricare, desktop e telefono), scritto prima della correzione e fallito senza di essa.
+- **Nuova versione di CTRL**: l'interfaccia si apre dalla copia sul dispositivo e la versione nuova arrivava solo alla riapertura successiva.
+  Ora, quando il service worker nuovo prende il controllo, compare in basso la barra «Nuova versione di CTRL disponibile» con **Aggiorna** e **Più tardi**.
+  Aggiorna non ricarica se ci sono modifiche aperte (nota in scrittura, finestra di modifica, foglio non salvato) e lo dice. Un'app tenuta aperta controlla la versione
+  quando torna in primo piano e ogni 30 minuti. Funziona dalle versioni successive a questa: chi ha la 0.13.2 aperta vede la 0.13.3 alla riapertura.
+  Rispetto all'anteprima grafica la barra è in basso invece che sotto la testata, per non coprire elenco e fogli agganciati alla testata.
+- Test: `anteprima-aggiornata.spec.mjs` (titolo, luogo e Load-in/Load-out in elenco senza ricaricare, scritto prima della correzione e fallito senza di essa;
+  barra della nuova versione con modifiche aperte, ricarica, Più tardi, prima installazione), desktop e telefono.
 
 ## 0.13.2 · Dati del Calendar correggibili, orario unico in elenco, il Viewer senza Plan e Material List
 

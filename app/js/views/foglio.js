@@ -3,7 +3,7 @@ import { h, icon, loading } from '../ui.js';
 import { creaSalvataggio } from '../salvataggio.js';
 import { pdfBase64 } from '../pdf.js';
 import { nomeFile } from '../documento-dati.js';
-import { store } from '../app.js';
+import { store, inSospeso } from '../app.js';
 import { vistaDocumento } from './doc.js';
 
 /**
@@ -36,7 +36,8 @@ export async function apriFoglio(main, produzioneId, tipo, tipoFoglio) {
 
   const finestra = (e) => { if (saver && saver.inSospeso()) { e.preventDefault(); e.returnValue = ''; } };
   window.addEventListener('beforeunload', finestra);
-  const pulisci = () => { window.removeEventListener('beforeunload', finestra); foglio.distruggi && foglio.distruggi(); };
+  const togliSospeso = inSospeso(() => saver && saver.inSospeso());   // la barra "Nuova versione" aspetta il salvataggio
+  const pulisci = () => { window.removeEventListener('beforeunload', finestra); togliSospeso(); foglio.distruggi && foglio.distruggi(); };
   window.addEventListener('hashchange', pulisci, { once: true });
 
   const nome = tipo === 'plan' ? 'Production Plan' : 'Material List';
