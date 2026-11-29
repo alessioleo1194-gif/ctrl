@@ -23,7 +23,7 @@ function dateEventi(eventi) {
   return [...out].sort();
 }
 
-function crea(r, modifica) {
+export function crea(r, modifica) {
   const prod = r.produzione, eventi = r.eventi;
   const dati = r.dati || { lingua: 'en', crew: [], giorni: [] };
   // una giornata per ogni data degli eventi; quelle già scritte restano comunque
@@ -106,7 +106,7 @@ function crea(r, modifica) {
     segmenti.replaceChildren(...(dati.giorni.length > 1 ? dati.giorni.map(g => {
       const usate = g.righe.filter(rigaUsata).length;
       const b = h('button', { class: 'seg-b', role: 'tab', 'aria-selected': g.id === giorno().id, onclick: () => { giornoId = g.id; disegnaGiorni(); mostraProgramma(); } },
-        g.data ? g.data.split('-').reverse().slice(0, 2).join('/') : 'Day', usate ? h('span', { class: 'n' }, usate) : null);
+        g.data ? g.data.split('-').reverse().slice(0, 2).join('/') : 'Day ' + (dati.giorni.indexOf(g) + 1), usate ? h('span', { class: 'n' }, usate) : null);
       return b;
     }) : []));
     segmenti.hidden = dati.giorni.length < 2;
@@ -143,7 +143,7 @@ function crea(r, modifica) {
   function corpo() {
     disegnaGiorni();
     radice = h('div', { class: 'foglio' },
-      h('section', { class: 'card' }, h('div', { class: 'in' }, info(), h('p', { class: 'help' }, 'Dati presi dall\'evento nel Calendar: si cambiano lì.'))),
+      r.modello ? null : h('section', { class: 'card' }, h('div', { class: 'in' }, info(), h('p', { class: 'help' }, 'Dati presi dall\'evento nel Calendar: si cambiano lì.'))),
       h('section', { class: 'card' }, h('header', {}, h('span', { class: 'label' }, 'Technical Crew')), h('div', { class: 'in sfoglio' }, crewGriglia.el)),
       h('section', { class: 'card' },
         h('header', {}, h('span', { class: 'label' }, 'Production Schedule'), ordina),
@@ -161,6 +161,49 @@ function crea(r, modifica) {
     }),
     corpo, aggancia: (f) => { notifica = f; },
     strumenti: () => [],
+    /**
+     * Aggiunge un modello (o il piano di un altro evento): la crew che manca, e le attività giornata per giornata in ordine
+     * (giornata 1 del modello → prima data dell'evento…). Un'attività uguale alla stessa ora si salta; un orario libero
+     * si riempie, altrimenti si aggiunge una riga. Con `prova` non cambia nulla e dice solo cosa farebbe.
+     */
+    applicaModello: (m, prova = false) => {
+      const t = prova ? JSON.parse(JSON.stringify({ crew: crewRighe, giorni: dati.giorni })) : { crew: crewRighe, giorni: dati.giorni };
+      let aggiunte = 0, saltate = 0;
+      const nomi = new Set(t.crew.filter(c => c.nome).map(c => c.nome.trim().toLowerCase()));
+      (m.crew || []).forEach(c => {
+        const k = (c.nome || '').trim().toLowerCase();
+        if (k && nomi.has(k)) { saltate++; return; }
+        if (k) nomi.add(k);
+        aggiunte++;
+        const vuota = t.crew.find(x => !x.nome && !x.ruolo && !x.telefono && !x.email);
+        const campi = { nome: c.nome || '', ruolo: c.ruolo || '', telefono: c.telefono || '', email: c.email || '' };
+        if (vuota) Object.assign(vuota, campi); else t.crew.push({ id: nuovoId('c'), ...campi });
+      });
+      const abbinate = [];
+      (m.giorni || []).forEach((mg, i) => {
+        const g = t.giorni[i];
+        if (!g) { abbinate.push({ n: i + 1, data: null, righe: mg.righe.length }); return; }
+        abbinate.push({ n: i + 1, data: g.data, righe: mg.righe.length });
+        mg.righe.forEach(x => {
+          const att = (x.att || '').trim().toLowerCase();
+          if (att && g.righe.some(y => y.ora === x.ora && (y.att || '').trim().toLowerCase() === att)) { saltate++; return; }
+          aggiunte++;
+          const campi = { sez: x.sez || '', att: x.att || '', loc: x.loc || '', note: x.note || '' };
+          const libera = x.ora ? g.righe.find(y => y.ora === x.ora && !rigaUsata(y)) : null;
+          if (libera) { Object.assign(libera, campi); return; }
+          // dopo l'ultima riga con orario uguale o precedente; senza orario in fondo
+          let dopo = -1;
+          g.righe.forEach((y, j) => { if (y.ora && x.ora && y.ora <= x.ora) dopo = j; });
+          g.righe.splice(x.ora ? dopo + 1 : g.righe.length, 0, { id: nuovoId('r'), ora: x.ora || '', ...campi });
+        });
+      });
+      if (!prova) {
+        crewGriglia.aggiorna(); crewGriglia.ridisegna();
+        if (radice) { disegnaGiorni(); mostraProgramma(); }
+        notifica();
+      }
+      return { aggiunte, saltate, abbinate, giorniEvento: t.giorni.length };
+    },
     lingua: () => dati.lingua,
     impostaLingua: (lg) => { dati.lingua = lg; notifica(); },
     costruisci: (lg) => costruisciPlan(prod, eventi, { ...dati, lingua: lg, crew: crewRighe, giorni: dati.giorni }),

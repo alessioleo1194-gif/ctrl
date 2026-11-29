@@ -31,6 +31,12 @@ var ACTIONS = {
   'documento.get': { fn: function (u, p) { return Documenti.get(u, p); } },
   'documento.salva': { fn: function (u, p) { return Documenti.salva(u, p); } },
   'documento.pdf': { fn: function (u, p) { return Documenti.salvaPdf(u, p); } },
+  'modelli.lista': { fn: function (u, p) { return Modelli.lista(u, p); } },
+  'modelli.get': { fn: function (u, p) { return Modelli.get(u, p); } },
+  'modelli.salva': { fn: function (u, p) { return Modelli.salva(u, p); } },
+  'modelli.rinomina': { fn: function (u, p) { return Modelli.rinomina(u, p); } },
+  'modelli.duplica': { fn: function (u, p) { return Modelli.duplica(u, p); } },
+  'modelli.elimina': { fn: function (u, p) { return Modelli.elimina(u, p); } },
 
   'sync.run': { fn: function (u) { Users.require(u, 'impostazioni'); return CalendarSync.run(u.email); } },
 

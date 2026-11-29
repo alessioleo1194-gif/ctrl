@@ -5,6 +5,7 @@ import { pdfBase64 } from '../pdf.js';
 import { nomeFile } from '../documento-dati.js';
 import { store, inSospeso, documentoArchiviato } from '../app.js';
 import { vistaDocumento } from './doc.js';
+import { strumentiModelli } from './modelli.js';
 
 /**
  * Guscio comune dei due fogli (Production Plan e Material List): carica il documento,
@@ -29,7 +30,7 @@ export async function apriFoglio(main, produzioneId, tipo, tipoFoglio) {
   const stato = h('span', { class: 'save-ind', 'data-stato': 'ok', role: 'status' }, modifica ? 'Tutto salvato' : 'Sola lettura');
   const saver = modifica ? creaSalvataggio({
     produzioneId, tipo, versione: r.versione, dati: foglio.dati(), prendiDati: () => foglio.dati(),
-    onStato: (s) => { foglio.suStato && foglio.suStato(s); stato.textContent = s.testo + (pdfSporco && s.tipo === 'ok' ? ' · PDF da aggiornare: si aggiorna da solo quando generi il documento o esci dal foglio' : ''); stato.dataset.stato = s.tipo; },
+    onStato: (s) => { foglio.suStato && foglio.suStato(s); stato.textContent = s.testo + (pdfSporco && s.tipo === 'ok' ? ' · PDF da aggiornare' : ''); stato.dataset.stato = s.tipo; },
     onRemoto: (unito) => { foglio.ricarica(unito); }
   }) : null;
   foglio.aggancia(() => { pdfSporco = true; saver && saver.modificato(); });
@@ -106,6 +107,7 @@ export async function apriFoglio(main, produzioneId, tipo, tipoFoglio) {
     return h('div', { class: 'foglio-barra' },
       h('div', { class: 'foglio-titolo' }, h('h1', {}, nome), foglio.lingueSelect ? foglio.lingueSelect() : null),
       h('div', { class: 'row foglio-azioni' }, stato, ...foglio.strumenti(),
+        ...(modifica ? strumentiModelli({ tipo, produzioneId, foglio }) : []),
         h('button', { class: 'btn primary', onclick: mostraDoc }, tipo === 'plan' ? 'Generate PdP' : 'Generate list'),
         salvaOra));
   }

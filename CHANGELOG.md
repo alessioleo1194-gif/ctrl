@@ -1,5 +1,28 @@
 # Registro delle modifiche
 
+## 0.14.0 · PDF automatico e lettura in CTRL, Material List in modalità Ritiro, modelli di liste e piani
+
+- **PDF automatico**: generando il documento ("Generate PdP" / "Generate list") e uscendo dal foglio dopo una modifica, il PDF si crea
+  e si carica da solo tra i File allegati dell'evento (sezione Piano di produzione o Lista materiale), come un file allegato a mano:
+  l'icona in elenco si accende e la scheda File allegati si aggiorna senza ricaricare. Sostituisce il PDF precedente. "Save Changes" resta.
+- **Lettura senza scaricare**: toccando un PDF o una foto tra i File allegati si apre a tutto schermo dentro CTRL (tutte le pagine,
+  zoom − / +, Chiudi); "Scarica" resta nella lettura e accanto al file. Word, Excel e gli altri tipi si scaricano soltanto.
+  Vale per tutti quelli che vedono i file, compreso l'ospite assegnato. I PDF si disegnano con pdf.js 4.10.38 (build legacy, in `app/vendor`,
+  caricato solo alla prima lettura) perché su iPhone un PDF in una cornice mostra solo la prima pagina.
+- **Material List · Ritiro**: interruttore Modifica / Ritiro. In Ritiro la lista è una checklist da usare sul posto: tocchi la voce per spuntarla,
+  contatore "Presi 12 / 40" con barra, filtro "Da prendere", conteggio per location, "Azzera spunte" con conferma. Le spunte si salvano col documento
+  (campo `preso`), si uniscono con quelle di chi spunta insieme a te, senza rete restano segnate «non salvato» e si salvano da sole quando torna;
+  non cambiano il PDF. La lista si riapre nella modalità usata l'ultima volta su quel dispositivo.
+- **Modelli**: nel foglio "Parti da…" propone i tuoi modelli e le liste/piani degli eventi passati. Su un foglio vuoto lo riempie, su uno
+  compilato aggiunge solo quello che manca (voci uguali saltate, location per nome). Per il Production Plan porta crew e attività senza date:
+  le giornate si abbinano in ordine a quelle dell'evento (una giornata in più del modello resta fuori e lo dice). "Salva come modello" (con lo stesso
+  nome chiede di sostituirlo). Pagina **Modelli** (da Impostazioni o da "Parti da… › Gestisci modelli"): elenco per tipo, Apri (il contenuto si modifica
+  con lo stesso foglio e si salva con "Salva modello"), Rinomina, Duplica, Elimina con conferma. Solo chi può modificare i documenti.
+  Server: tabella `modelli` (schema 10, da `setup`), azioni `modelli.lista|get|salva|rinomina|duplica|elimina`.
+- Correzione trovata dai test: un salvataggio di modello rifiutato per versione vecchia non scrive più il contenuto.
+- Sul telefono un messaggio di stato lungo nel foglio va a capo invece di allargare la pagina.
+- Test: `documenti-pdf.spec.mjs`, `ritiro.spec.mjs`, `modelli.spec.mjs` (desktop e telefono), `tests/backend/modelli.test.mjs`, spunte in `documenti.test.mjs`.
+
 ## 0.13.3 · L'anteprima in elenco segue subito le modifiche, avviso di nuova versione
 
 - **Correzione**: dopo una modifica all'evento (Modifica, orari della giornata, note, scelte sul Calendar, archiviazione) l'elenco restava con i dati vecchi

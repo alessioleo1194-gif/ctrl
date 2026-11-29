@@ -6,7 +6,7 @@
  * - ogni cella è testo (formato "@"), così id, date e orari non vengono convertiti;
  * - nessuna riga viene cancellata: si usa stato/eliminato.
  */
-var SCHEMA_VERSION = 9;
+var SCHEMA_VERSION = 10;
 
 var SCHEMA = {
   eventi: ['id', 'origine', 'cal_key', 'titolo', 'data', 'data_fine', 'ora_inizio', 'ora_fine', 'luogo',
@@ -40,6 +40,9 @@ var SCHEMA = {
   // documenti operativi di una produzione (Production Plan, Material List): JSON spezzato in parti
   documenti: ['id', 'progetto_id', 'tipo', 'versione', 'parti', 'creato_il', 'creato_da', 'aggiornato_il', 'aggiornato_da', 'eliminato'],
   documenti_parti: ['id', 'documento_id', 'n', 'testo'],
+  // modelli riusabili di Production Plan e Material List (tipo: plan | materiali). Il contenuto (JSON) sta in documenti_parti
+  // con documento_id = id del modello, come i documenti. voci: quante voci/righe contiene, per l'elenco senza leggere il contenuto.
+  modelli: ['id', 'tipo', 'nome', 'parti', 'voci', 'creato_il', 'creato_da', 'aggiornato_il', 'aggiornato_da', 'versione', 'eliminato'],
   // scade_il: ultimo giorno di accesso (yyyy-MM-dd, ora italiana); vuoto = nessuna scadenza
   // nome_calendario: come la persona compare nelle descrizioni del Calendar (alias separati da virgola)
   // colore: uno di COLORI_UTENTE, uguale per la stessa persona ovunque nell'interfaccia

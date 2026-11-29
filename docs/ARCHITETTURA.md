@@ -61,6 +61,15 @@ Interfaccia a foglio: `app/js/grid.js` è la griglia nativa (celle di testo, tas
 Excel con `tsv.js`, annulla/ripeti, elenchi filtrati); `views/plan.js` e `views/materiali.js` la usano dentro il guscio
 `views/foglio.js` (caricamento, salvataggio automatico `salvataggio.js`, passaggio al documento). Il documento finale
 (`views/doc.js`) usa `documento-dati.js` per anteprima, testo copiato e PDF (`pdf.js`, jsPDF in `app/vendor`, caricato solo quando serve).
+Il PDF del documento si archivia da solo come file dell'evento (sezione piano o materiale, `documento.pdf`) quando si genera
+il documento e quando si esce dal foglio dopo una modifica; "Save Changes" lo fa subito. Sostituisce il PDF precedente.
+Material List in modalità **Ritiro**: checklist sul posto; la spunta è il campo `preso` della riga, salvata col documento
+(stesso salvataggio e unione), non segna il PDF da aggiornare; la modalità scelta resta sul dispositivo (localStorage).
+**Modelli** (`28_Modelli.js`, tabella `modelli`, contenuto in `documenti_parti` come i documenti): liste e piani senza evento,
+senza spunte né date. Nel foglio "Parti da…" (modelli e documenti di altri eventi, `modelli.lista`/`modelli.get`) e
+"Salva come modello"; pagina `#/modelli/<tipo>` e contenuto `#/modello/<id>` con lo stesso foglio (`crea` di plan/materiali).
+Lettura degli allegati in CTRL (`views/lettore.js`): PDF disegnati con pdf.js 4.10.38 (build legacy in `app/vendor`, caricato
+alla prima lettura) e foto; Word ed Excel si scaricano soltanto.
 Nel Plan la colonna Section vale per tutte le righe sotto finché non ne scrivi un'altra (si parte da Pre Show);
 le righe restano dove le scrivi, "Sort by time" le ordina, il documento è sempre ordinato per orario.
 

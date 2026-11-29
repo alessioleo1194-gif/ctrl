@@ -35,6 +35,11 @@ export async function renderSettings(main) {
     listCard('aree', 'Aree del materiale', settings.liste.aree),
     listCard('provenienze', 'Provenienze del materiale', settings.liste.provenienze),
     syncCard(settings),
+    h('section', { class: 'card', id: 'modelli' },
+      h('header', {}, h('span', { class: 'label' }, 'Modelli di liste e piani')),
+      h('div', { class: 'in row', style: { justifyContent: 'space-between' } },
+        h('p', { class: 'help', style: { margin: 0, flex: '1 1 260px' } }, 'Material List e Production Plan ricorrenti: si richiamano dal foglio con «Parti da…».'),
+        h('a', { class: 'btn', href: '#/modelli/materiali' }, 'Apri Modelli'))),
     themeCard(),
     h('p', { class: 'help mono' }, `CTRL ${settings.versione} · server ${settings.ambiente === 'prod' ? 'produzione' : 'test'}`)
   );

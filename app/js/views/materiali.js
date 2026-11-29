@@ -17,7 +17,7 @@ const chiaveModo = (id) => 'ctrl-ritiro-' + id;
 function leggiModo(id) { try { return localStorage.getItem(chiaveModo(id)) === '1'; } catch { return false; } }
 function scriviModo(id, on) { try { if (on) localStorage.setItem(chiaveModo(id), '1'); else localStorage.removeItem(chiaveModo(id)); } catch { /* resta per questa apertura */ } }
 
-function crea(r, modifica) {
+export function crea(r, modifica) {
   const prod = r.produzione, eventi = r.eventi;
   const dati = r.dati || { sezioni: [] };
   const libreria = r.suggerimenti || [];     // materiali già usati in altre produzioni: un aiuto, non un obbligo
@@ -176,6 +176,33 @@ function crea(r, modifica) {
     corpo: () => { contenitore = h('div', { class: 'foglio materiali' }); disegna(); return contenitore; },
     aggancia: (f) => { notifica = f; },
     agganciaSpunta: (f) => { spunta = f; },
+    /**
+     * Aggiunge un modello (o la lista di un altro evento): stessa location per nome, voci già presenti saltate.
+     * Con `prova` non cambia nulla e dice solo cosa farebbe. Su un foglio vuoto il modello lo riempie.
+     */
+    applicaModello: (m, prova = false) => {
+      const vuoto = !tutte().some(contaVoce);
+      const meta = prova ? JSON.parse(JSON.stringify(dati)) : dati;
+      if (vuoto) meta.sezioni.splice(0, meta.sezioni.length);
+      let aggiunte = 0, saltate = 0;
+      (m.sezioni || []).forEach(ms => {
+        const nome = (ms.nome || '').trim();
+        let s = meta.sezioni.find(x => (x.nome || '').trim().toLowerCase() === nome.toLowerCase());
+        if (!s) { s = { ...sezioneVuota(), nome }; meta.sezioni.push(s); }
+        s.righe = s.righe.filter(x => !voceVuota(x));
+        const voci = new Set(s.righe.filter(contaVoce).map(x => x.voce.trim().toLowerCase()));
+        (ms.righe || []).forEach(x => {
+          const k = (x.voce || '').trim().toLowerCase();
+          if (!k) return;
+          if (voci.has(k)) { saltate++; return; }
+          voci.add(k); aggiunte++;
+          s.righe.push({ id: nuovoId('m'), voce: x.voce, qta: x.qta || '', unita: x.unita || '', note: x.note || '', preso: '' });
+        });
+      });
+      if (!meta.sezioni.length) meta.sezioni.push(sezioneVuota());
+      if (!prova) { if (contenitore) disegna(); notifica(); }
+      return { aggiunte, saltate, vuoto };
+    },
     suStato: (st) => {
       const prima = rete;
       rete = st.tipo;

@@ -119,6 +119,7 @@ test('Ritiro: spunto quello che prendo, contatore e filtro; resta dopo il ricari
   await expect(page.getByRole('checkbox', { name: /Monitor wedge/ })).toBeVisible();
   await expect(page.getByText('Tutto preso qui.')).toBeVisible();
   await page.screenshot({ path: `test-results/ritiro-${info.project.name}.png` });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
   // salvato sul server, e il PDF non risulta da aggiornare
   await expect(page.locator('.save-ind')).toHaveText(/Salvato alle/, { timeout: 15000 });
   await expect(page.locator('.save-ind')).not.toContainText('PDF');

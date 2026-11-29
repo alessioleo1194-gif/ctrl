@@ -214,6 +214,17 @@ async function route() {
     return m && m.renderSettings(main);
   }
 
+  // modelli di liste e piani: elenco (#/modelli/<tipo>) e contenuto di un modello (#/modello/<id>), per chi può modificare i documenti
+  const mm = hash.match(/^#\/modelli(?:\/(plan|materiali))?\/?$/) || hash.match(/^#\/modello\/([\w-]+)\/?$/);
+  if (mm) {
+    if (!store.user.permessi.modificare) return navigate('#/');
+    const main = h('main', {}, loading('Apertura modelli…'));
+    root.replaceChildren(bar, main);
+    const m = await sezione(() => import('./views/modelli.js'), main);
+    if (!m) return;
+    return hash.startsWith('#/modello/') ? m.renderModello(main, mm[1]) : m.renderModelli(main, mm[1] || 'materiali');
+  }
+
   const pm = hash.match(/^#\/p\/([\w-]+)(?:\/(plan|materiali))?\/?$/);
   if (pm) {
     const main = h('main', {}, loading('Apertura documento…'));

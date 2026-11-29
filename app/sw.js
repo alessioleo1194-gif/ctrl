@@ -6,7 +6,7 @@
  * ATTENZIONE: i file sono serviti dalla cache finché VERSION non cambia. Ogni modifica a qualunque file di app/
  * richiede di aumentare VERSION (il test tests/unit/sw.test.mjs controlla che l'elenco sia completo).
  */
-const VERSION = 'ctrl-0.13.3';
+const VERSION = 'ctrl-0.14.0';
 const SHELL = [
   '/',
   '/index.html',
@@ -43,6 +43,7 @@ const SHELL = [
   '/js/views/lettore.js',
   '/js/views/login.js',
   '/js/views/materiali.js',
+  '/js/views/modelli.js',
   '/js/views/plan.js',
   '/js/views/report.js',
   '/js/views/settings.js',
