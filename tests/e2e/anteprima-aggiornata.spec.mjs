@@ -1,0 +1,91 @@
+/**
+ * 0.13.3 · L'anteprima in elenco segue subito ogni modifica dell'evento (titolo, luogo, orari della giornata),
+ * sul computer (elenco sempre visibile accanto al dettaglio) e sul telefono (al ritorno all'elenco), senza ricaricare.
+ */
+import { test, expect } from 'playwright/test';
+import { loadBackend } from '../mocks/google.mjs';
+
+const API = 'https://api.ctrl.test/exec';
+const ADMIN = 'admin@example.com';
+const cspErrors = [];
+test.afterEach(() => { expect(cspErrors, 'violazioni CSP').toEqual([]); cspErrors.length = 0; });
+const isoDay = (offset) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date(Date.now() + offset * 86400000));
+
+async function setup(page, opzioni = {}) {
+  await page.route(/script\.google(usercontent)?\.com/, (r) => r.abort());
+  const env = loadBackend({ adminEmail: ADMIN, calendarEvents: opzioni.calendario || [] });
+  page.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy|Refused/.test(m.text())) cspErrors.push(m.text()); });
+  env.ctx.setupProduzione();
+  await page.addInitScript((url) => { window.__CTRL_API__ = url; }, API);
+  await page.route(API, async (route) => {
+    const req = JSON.parse(route.request().postData());
+    const out = JSON.parse(JSON.stringify(env.ctx.handleRequest(JSON.stringify(req))));
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
+  });
+  return env;
+}
+
+function tokenFor(env, email) {
+  env.state.cache.clear();
+  env.ctx.handleRequest(JSON.stringify({ action: 'auth.requestCode', payload: { email } }));
+  const code = env.state.mails.at(-1).subject.match(/(\d{6})/)[1];
+  return env.ctx.handleRequest(JSON.stringify({ action: 'auth.verifyCode', payload: { email, code } })).data.token;
+}
+const apiCall = (env, token, action, payload) => env.ctx.handleRequest(JSON.stringify({ action, token, payload }));
+const dati = (r) => { expect(r.ok, JSON.stringify(r)).toBe(true); return r.data; };
+
+async function login(page, env, email = ADMIN) {
+  env.state.cache.clear();
+  await page.goto('/');
+  await page.getByLabel('Email').fill(email);
+  await page.getByRole('button', { name: 'Invia codice' }).click();
+  await expect(page.getByText('Codice inviato a ' + email)).toBeVisible();
+  const code = env.state.mails.at(-1).subject.match(/(\d{6})/)[1];
+  await page.getByLabel('Codice di accesso').fill(code);
+  await expect(page.getByRole('list')).toBeVisible();
+}
+
+
+
+
+const calendario = () => [{ id: 'b@google.com', title: 'Cantelmo: Brit', allDay: true, start: isoDay(4), end: isoDay(5), location: 'Cantelmo', description: '' }];
+
+/** La riga dell'evento nell'elenco; sul telefono prima si torna all'elenco come farebbe una persona. */
+async function rigaInElenco(page, id, isMobile) {
+  if (isMobile) await page.getByRole('link', { name: 'Eventi', exact: true }).click();
+  const riga = page.locator(`.ev[data-id="${id}"]`).first();
+  await expect(riga).toBeVisible();
+  return riga;
+}
+
+test('l\'anteprima in elenco cambia subito dopo Modifica e dopo l\'orario della giornata', async ({ page }, testInfo) => {
+  const mobile = testInfo.project.name === 'mobile';
+  const env = await setup(page, { calendario: calendario() });
+  await login(page, env);
+  const id = await page.locator('.ev', { hasText: 'Cantelmo: Brit' }).first().getAttribute('data-id');
+  await page.locator(`.ev[data-id="${id}"]`).first().click();
+  await expect(page.getByRole('heading', { name: 'Cantelmo: Brit' })).toBeVisible();
+
+  // titolo e luogo corretti con Modifica
+  await page.getByRole('button', { name: 'Modifica' }).click();
+  const dlg = page.locator('dialog[open]');
+  await dlg.getByLabel('Titolo *').fill('Cantelmo: Brit Supernova');
+  await dlg.getByLabel('Luogo').fill('Officine Cantelmo, Lecce');
+  await dlg.getByRole('button', { name: 'Salva' }).click();
+  await expect(page.getByRole('heading', { name: 'Cantelmo: Brit Supernova' })).toBeVisible();
+  let riga = await rigaInElenco(page, id, mobile);
+  await expect(riga.locator('.t')).toHaveText('Cantelmo: Brit Supernova');
+  await expect(riga.locator('.m')).toContainText('Officine Cantelmo, Lecce');
+
+  // orario della giornata: compare come Load-in / Load-out
+  if (mobile) await riga.click();
+  const inizio = page.getByLabel(/^Inizio /).first();
+  await inizio.fill('17:00');
+  await page.getByLabel(/^Fine /).first().fill('01:00');
+  await page.getByRole('button', { name: 'Salva giornata' }).click();
+  await expect(page.getByText('Giornata salvata').or(page.locator('.toast'))).toBeVisible();
+  riga = await rigaInElenco(page, id, mobile);
+  await expect(riga.locator('[data-k="load-in"]')).toContainText('17:00');
+  await expect(riga.locator('[data-k="load-out"]')).toContainText('01:00 +1');
+  await page.screenshot({ path: `test-results/anteprima-aggiornata-${testInfo.project.name}.png` });
+});

@@ -65,13 +65,30 @@ function revalidaElenco() {
   }).catch(() => { /* resta l'elenco che c'è */ }).finally(() => { revalidando = false; });
 }
 
+/** Ciò che l'elenco mostra di un evento: documenti, file e storico arrivano solo col dettaglio e non contano. */
+const perElenco = (e) => { const { allegati, produzione, storico, ...r } = e; return JSON.stringify(r); };
+
+let ridisegnoInAttesa = false;
+/** Più salvataggi nello stesso momento (es. evento + staff) ridisegnano l'elenco una volta sola. */
+function ridisegnaElenco() {
+  if (ridisegnoInAttesa) return;
+  ridisegnoInAttesa = true;
+  queueMicrotask(() => { ridisegnoInAttesa = false; refreshList(); });
+}
+
+/**
+ * Mette nell'elenco locale la versione aggiornata di un evento e, se ciò che l'anteprima mostra è cambiato,
+ * ridisegna l'elenco: sul computer è accanto al dettaglio, sul telefono è pronto al ritorno.
+ */
 export function upsertEvent(ev) {
   if (!store.events) return;
   mutazioni++;
   const i = store.events.findIndex(e => e.id === ev.id);
-  if (ev.stato === 'archiviato') { if (i >= 0) store.events.splice(i, 1); return; }
+  if (ev.stato === 'archiviato') { if (i >= 0) { store.events.splice(i, 1); ridisegnaElenco(); } return; }
+  const cambiato = i < 0 || perElenco(store.events[i]) !== perElenco(ev);
   if (i >= 0) store.events[i] = ev; else store.events.push(ev);
   store.events.sort((a, b) => (a.data + (a.ora_inizio || '99:99') + a.titolo).localeCompare(b.data + (b.ora_inizio || '99:99') + b.titolo));
+  if (cambiato) ridisegnaElenco();
 }
 
 function topbar() {

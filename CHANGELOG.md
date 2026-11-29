@@ -1,5 +1,13 @@
 # Registro delle modifiche
 
+## 0.13.3 · L'anteprima in elenco segue subito le modifiche (in corso)
+
+- **Correzione**: dopo una modifica all'evento (Modifica, orari della giornata, note, scelte sul Calendar, archiviazione) l'elenco restava con i dati vecchi
+  finché non si cambiava schermata o arrivava la rilettura periodica. Causa: `upsertEvent` aggiornava i dati in memoria senza ridisegnare l'elenco
+  (lo facevano solo staff e allegati). Ora l'elenco si ridisegna subito, una volta sola anche se arrivano più salvataggi insieme, e solo se cambia qualcosa che l'anteprima mostra.
+  Sul computer si vede accanto al dettaglio, sul telefono è già aggiornato al ritorno all'elenco. Nessuna modifica al server.
+- Test: `anteprima-aggiornata.spec.mjs` (titolo, luogo e Load-in/Load-out in elenco senza ricaricare, desktop e telefono), scritto prima della correzione e fallito senza di essa.
+
 ## 0.13.2 · Dati del Calendar correggibili, orario unico in elenco, il Viewer senza Plan e Material List
 
 - **Correggere i dati del Calendar** (solo Owner): titolo, data/e, luogo e descrizione di un evento del Calendar si cambiano con **Modifica**. La correzione resta anche dopo la sincronizzazione.
