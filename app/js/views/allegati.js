@@ -16,6 +16,26 @@ const SEZIONI = [
   { k: 'scheda', titolo: 'Scheda tecnica e rider' }
 ];
 
+/** PDF e foto si leggono in CTRL (views/lettore.js, caricato solo quando serve); il resto si scarica. */
+export const ePdf = (a) => /pdf/i.test(a.mime || '') || /\.pdf$/i.test(a.nome || '');
+export const eImmagine = (a) => /^image\/(png|jpe?g|gif|webp)$/i.test(a.mime || '') || /\.(png|jpe?g|gif|webp)$/i.test(a.nome || '');
+export const leggibile = (a) => ePdf(a) || eImmagine(a);
+
+export function daBase64(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+/** Salva un file sul dispositivo. */
+export function salvaFile(nome, mime, bytes) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: mime || 'application/octet-stream' }));
+  const link = h('a', { href: url, download: nome });
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 function fmtByte(n) {
   if (n < 1024) return n + ' B';
   if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB';
@@ -57,10 +77,17 @@ export function allegatiCard(ev) {
     list.forEach(a => {
       const canDel = p.caricare && (p.admin || a.caricato_da === store.user.email);
       wrap.append(h('div', { class: 'file' },
-        h('button', { class: 'file-main', title: 'Scarica ' + a.nome, 'aria-label': `Scarica ${a.nome} (${fmtByte(a.byte)})`, onclick: (e) => download(a, e.currentTarget, status) },
-          icon('clip'),
-          h('span', { class: 'file-name' }, a.nome),
-          h('span', { class: 'help mono' }, fmtByte(a.byte) + ' · ' + stamp(a.caricato_il))),
+        // PDF e foto si leggono qui dentro; tutto il resto (Word, Excel…) si scarica
+        leggibile(a)
+          ? h('button', { class: 'file-main', title: 'Leggi ' + a.nome, 'aria-label': `Leggi ${a.nome} (${fmtByte(a.byte)})`, onclick: () => leggi(a, status) },
+            icon('clip'),
+            h('span', { class: 'file-name' }, a.nome),
+            h('span', { class: 'help mono' }, fmtByte(a.byte) + ' · ' + stamp(a.caricato_il)))
+          : h('button', { class: 'file-main', title: 'Scarica ' + a.nome, 'aria-label': `Scarica ${a.nome} (${fmtByte(a.byte)})`, onclick: (e) => download(a, e.currentTarget, status) },
+            icon('clip'),
+            h('span', { class: 'file-name' }, a.nome),
+            h('span', { class: 'help mono' }, fmtByte(a.byte) + ' · ' + stamp(a.caricato_il))),
+        leggibile(a) ? h('button', { class: 'iconbtn', title: 'Scarica ' + a.nome, 'aria-label': 'Scarica ' + a.nome, onclick: (e) => download(a, e.currentTarget, status) }, icon('download')) : null,
         canDel ? removeBtn(s.k, a, status) : null));
     });
     if (p.caricare) {
@@ -124,16 +151,16 @@ export function allegatiCard(ev) {
     status.replaceChildren(h('span', { class: 'spinner' }), 'Download di ' + a.nome + '…');
     try {
       const r = await api('allegati.scarica', { id: a.id });
-      const bin = atob(r.dati);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const url = URL.createObjectURL(new Blob([bytes], { type: r.mime || 'application/octet-stream' }));
-      const link = h('a', { href: url, download: r.nome });
-      document.body.append(link); link.click(); link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      salvaFile(r.nome, r.mime, daBase64(r.dati));
       status.textContent = '';
     } catch (e) { status.className = 'status-line err'; status.textContent = e.message; }
     btn.disabled = false;
+  }
+
+  /** Lettura dentro CTRL: il modulo (e pdf.js) si carica solo quando serve. */
+  async function leggi(a, status) {
+    try { (await import('./lettore.js')).apriLettore(a); }
+    catch { status.className = 'status-line err'; status.textContent = 'Non riesco ad aprire la lettura: controlla la connessione.'; }
   }
 
   draw();

@@ -331,6 +331,32 @@ main.foglio-pagina { max-width: 1240px; margin: 0 auto; padding: 8px 16px 64px; 
 .files .status-line:empty { display: none; }
 .file-add:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
   
+/* ---------- lettura degli allegati (PDF e foto) a tutto schermo ---------- */
+dialog.lettore {
+  position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  display: none; grid-template-rows: auto 1fr auto; background: #0b0d10; color: #e9ecf0;
+}
+dialog.lettore[open] { display: grid; }
+dialog.lettore::backdrop { background: #0b0d10; }
+.lettore-barra, .lettore-piede { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-color: rgba(255,255,255,.12); }
+.lettore-barra { padding-top: calc(10px + var(--top)); border-bottom: 1px solid rgba(255,255,255,.12); }
+.lettore-piede { justify-content: center; padding-bottom: calc(10px + var(--bottom)); border-top: 1px solid rgba(255,255,255,.12); }
+.lettore-nome { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lettore-info { font-size: 12.5px; min-width: 120px; text-align: center; color: #c3c9d2; }
+.lbtn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: var(--radius-s);
+  border: 1px solid rgba(255,255,255,.24); background: transparent; color: inherit; font: 600 14px/1 var(--font); cursor: pointer;
+}
+.lbtn svg { width: 18px; height: 18px; }
+.lbtn.x { padding: 0 9px; }
+.lbtn:disabled { opacity: .4; cursor: default; }
+.lettore-corpo { overflow: auto; display: grid; justify-items: safe center; align-content: start; gap: 12px; padding: 12px; -webkit-overflow-scrolling: touch; }
+.lettore-corpo .loading, .lettore-corpo .spinner { color: #c3c9d2; }
+.lettore-pagina { background: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.45); max-width: none; }
+.lettore-img { width: 100%; max-width: none; height: auto; }
+.lettore-errore { max-width: 420px; text-align: center; padding: 40px 16px; }
+.lettore-errore .help { color: #c3c9d2; }
+
 /* ---------- pannelli (dialog) ---------- */
 dialog.sheet {
   border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(560px, calc(100vw - 32px));

@@ -40,6 +40,7 @@ const SHELL = [
   '/js/views/eventForm.js',
   '/js/views/events.js',
   '/js/views/foglio.js',
+  '/js/views/lettore.js',
   '/js/views/login.js',
   '/js/views/materiali.js',
   '/js/views/plan.js',

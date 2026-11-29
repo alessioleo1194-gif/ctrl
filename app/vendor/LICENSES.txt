@@ -45,3 +45,11 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------
+pdf.js (pdfjs-dist) 4.10.38, build "legacy" — Apache License 2.0
+Copyright Mozilla Foundation, https://github.com/mozilla/pdf.js
+File: pdfjs-4.10.38.min.js (legacy/build/pdf.min.mjs), pdfjs-4.10.38.worker.min.js (legacy/build/pdf.worker.min.mjs)
+Integrità del pacchetto npm: sha512-/Y3fcFrXEAsMjJXeL9J8+ZG9U01LbuWaYypvDW2ycW1jL269L3js3DVBjDJ0Up9Np1uqDXsDrRihHANhZOlwdQ==
+Testo della licenza: https://www.apache.org/licenses/LICENSE-2.0
+Usato per leggere gli allegati PDF dentro CTRL (anche su iPhone, dove un PDF in una cornice mostra solo la prima pagina).

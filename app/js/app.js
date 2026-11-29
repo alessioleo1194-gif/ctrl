@@ -117,7 +117,7 @@ const sospesi = new Set();
 export function inSospeso(fn) { sospesi.add(fn); return () => sospesi.delete(fn); }
 
 function modificheAperte() {
-  if (document.querySelector('dialog[open]')) return true;
+  if (document.querySelector('dialog[open]:not(.lettore)')) return true;   // leggere un file non è una modifica
   const campi = [...root.querySelectorAll('main textarea, main input')].filter(el => el.type !== 'search' && el.type !== 'file' && !el.closest('.pane-list'));
   if (campi.some(el => (el.type === 'checkbox' || el.type === 'radio') ? el.checked !== el.defaultChecked : el.value !== el.defaultValue)) return true;
   return [...sospesi].some(f => { try { return !!f(); } catch { return false; } });
@@ -156,6 +156,19 @@ function fatal(err) {
     h('span', { class: 'keycap lg' }, 'CTRL'),
     h('div', { class: 'banner' }, err.message),
     h('button', { class: 'btn', onclick: () => start() }, 'Riprova'))));
+}
+
+/**
+ * Il PDF di un documento è stato archiviato negli eventi `ids` (sezione `chiave`: piano o materiale): l'icona si accende in elenco
+ * e, se uno di quegli eventi è aperto, la scheda File allegati si ricarica dal server.
+ */
+export function documentoArchiviato(ids, chiave) {
+  (store.events || []).filter(x => ids.includes(x.id)).forEach(x => {
+    x.stato_doc = { ...(x.stato_doc || {}), [chiave]: true };
+    x.produzione = undefined; x.allegati = undefined;   // al prossimo disegno si rileggono
+  });
+  refreshList();
+  if (shell && shell.selected && ids.includes(shell.selected) && shell.detailPane.isConnected) renderEvent(shell.detailPane, shell.selected);
 }
 
 let current = null;
