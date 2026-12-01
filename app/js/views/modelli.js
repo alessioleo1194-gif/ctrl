@@ -87,12 +87,14 @@ async function salvaComeModello({ tipo, foglio }) {
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'Annulla'), save));
   const dlg = sheet(form);
   nome.focus();
-  api('modelli.lista', { tipo }).then(l => { esistenti = l.modelli; }).catch(() => {});
-  nome.addEventListener('input', () => {
+  const controlla = () => {
     sostituisci = esistenti.find(m => m.nome.toLowerCase() === nome.value.trim().toLowerCase()) || null;
     err.textContent = sostituisci ? 'Esiste già un modello con questo nome: salvando ne sostituisci il contenuto.' : '';
     save.textContent = sostituisci ? 'Sostituisci' : 'Salva modello';
-  });
+  };
+  // l'elenco può arrivare dopo che hai già scritto il nome: si ricontrolla appena arriva
+  api('modelli.lista', { tipo }).then(l => { esistenti = l.modelli; controlla(); }).catch(() => {});
+  nome.addEventListener('input', controlla);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!nome.value.trim()) { err.textContent = 'Dai un nome al modello.'; return; }

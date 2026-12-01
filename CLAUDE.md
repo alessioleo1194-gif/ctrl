@@ -7,7 +7,7 @@ Leggi questo file e `docs/ARCHITETTURA.md` prima di ogni modifica.
 
 - **Non toccare** mai: il sito leolss.netlify.app e i suoi file, la cartella Drive `LEOT`, l'archivio `COOLCLUB`.
   CTRL lavora solo nella cartella Drive `CTRL` (produzione) e `CTRL/_TEST` (test).
-- Il Google Calendar "CoolClub PRODUZIONE" si **legge soltanto**.
+- I Google Calendar "CoolClub PRODUZIONE" e "Cantelmo PRODUZIONE" si **leggono soltanto** (mai creare, modificare o cancellare eventi).
 - Nessuna password, token o chiave nel repository. Gli ID delle cartelle non sono segreti, i token sì.
 - Mai dichiarare pronta una funzione non testata. Ogni bug corretto aggiunge un test.
 - Nessuna funzione "dimostrativa": ciò che compare nell'interfaccia deve funzionare davvero.

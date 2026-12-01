@@ -129,6 +129,28 @@ test('Parti da…: una lista di un evento passato riempie il foglio vuoto, senza
   await expect(page.locator('dialog[open]').getByRole('button', { name: 'Sostituisci' })).toBeVisible();
 });
 
+test('Salva come modello: il nome già usato si riconosce anche se l\'elenco dei modelli arriva dopo che l\'hai scritto', async ({ page }) => {
+  const env = await setup(page);
+  const { adm, pb } = prepara(env);
+  apiCall(env, adm, 'modelli.salva', { tipo: 'materiali', nome: 'Club piccolo', dati: LISTA_A });
+  await login(page, env);
+  await page.goto('/#/p/' + pb.id + '/materiali');
+  await expect(page.getByRole('heading', { name: 'Material List' })).toBeVisible();
+  // l'elenco dei modelli arriva in ritardo (rete lenta)
+  let rilascia;
+  const attesa = new Promise(r => { rilascia = r; });
+  await page.route(API, async (route) => {
+    if (JSON.parse(route.request().postData()).action === 'modelli.lista') await attesa;
+    await route.fallback();
+  });
+  await page.getByRole('button', { name: 'Salva come modello' }).click();
+  await page.locator('dialog[open]').getByLabel('Nome del modello').fill('club PICCOLO');
+  await expect(page.locator('dialog[open]').getByRole('button', { name: 'Salva modello' })).toBeVisible();
+  rilascia();
+  await expect(page.locator('dialog[open]')).toContainText('salvando ne sostituisci il contenuto');
+  await expect(page.locator('dialog[open]').getByRole('button', { name: 'Sostituisci' })).toBeVisible();
+});
+
 test('Parti da…: su un foglio già scritto aggiunge solo le voci che mancano', async ({ page }) => {
   const env = await setup(page);
   const { adm, pb } = prepara(env);

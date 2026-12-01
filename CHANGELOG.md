@@ -1,5 +1,27 @@
 # Registro delle modifiche
 
+## 0.15.0 · Due calendari: CoolClub PRODUZIONE + Cantelmo PRODUZIONE
+
+- CTRL legge anche il calendario **Cantelmo PRODUZIONE**, sempre e solo in lettura, ogni ora insieme a CoolClub PRODUZIONE.
+- **Un evento solo**: lo stesso evento nei due calendari (stessa data, titolo simile: "Cantelmo: Festa ADISU" = "Festa Adisu",
+  "Cantelmo: Cecilia Forastieri - standup" = "Cecilia Forastieri", "Cantelmo: Intima by HOLO" = "Intima") diventa un solo evento CTRL,
+  che resta quello già esistente con Plan, Material List, file, staff e note.
+- **Dati da Cantelmo**: titolo ("Cantelmo: " + nome), date, orari e descrizione arrivano da Cantelmo PRODUZIONE; luogo e colore da CoolClub
+  (se l'evento è solo in Cantelmo: "Officine Cantelmo, Lecce" e il colore del calendario). Sotto la descrizione di Cantelmo resta, separata,
+  quella di CoolClub, dove sono scritti i nomi dello staff: le proposte di staff non si perdono. Le correzioni fatte a mano in CTRL vincono ancora.
+- **Load-in / Load-out dal calendario Cantelmo**: Load-in = "load in" (o "conv. tecnico") scritto nella descrizione, altrimenti l'inizio dell'evento;
+  Load-out = la fine dell'evento o, per gli eventi "tutto il giorno", la "fine" scritta nella descrizione (oltre mezzanotte: +1, una giornata sola).
+  Se l'inizio dell'evento e il load in scritto non coincidono (es. Festa Adisu 19:00 / 18:00) l'Owner vede l'avviso «Orari diversi nel calendario Cantelmo».
+- **Scheda evento**: in Fonte le etichette Cantelmo PRODUZIONE / CoolClub PRODUZIONE. Solo per l'Owner: "Separa" su un evento unito,
+  avviso «Possibile doppione» con Unisci / Sono eventi diversi quando l'abbinamento non è sicuro.
+- Un evento unito diventa "annullato" solo se sparisce da tutti e due i calendari; se sparisce da uno resta con i dati dell'altro (Storico: "fonti").
+  Se Cantelmo PRODUZIONE non si riesce a leggere, CoolClub si sincronizza lo stesso e l'errore compare in Impostazioni › Google Calendar.
+- Server: colonne `cal_key_cantelmo`, `fonti`, `doppione`, `separati`, `orari_nota` in eventi (schema 11), proprietà `CALENDAR_ID_CANTELMO`
+  (da `setupProduzione`), azioni `eventi.unisci|separa|diversi`.
+- Correzione: in "Ultime modifiche" un valore lungo senza spazi andava oltre lo schermo del telefono e allargava la pagina.
+- Correzione (0.14.0): in «Salva come modello», se il nome era già usato ma l'elenco dei modelli arrivava dopo averlo scritto, non compariva «salvando ne sostituisci il contenuto» (il server rifiutava comunque il doppione). Test con la rete lenta.
+- Test: `tests/backend/due-calendari.test.mjs` (casi reali dei due calendari), `tests/e2e/due-calendari.spec.mjs` (desktop e telefono).
+
 ## 0.14.0 · PDF automatico e lettura in CTRL, Material List in modalità Ritiro, modelli di liste e piani
 
 - **PDF automatico**: generando il documento ("Generate PdP" / "Generate list") e uscendo dal foglio dopo una modifica, il PDF si crea

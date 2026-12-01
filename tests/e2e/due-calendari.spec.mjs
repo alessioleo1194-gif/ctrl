@@ -91,7 +91,6 @@ test('evento unito: dati di Cantelmo, fonte, descrizione CoolClub sotto, avviso 
   await expect(card.locator('.avviso-cal')).toContainText('Orari diversi nel calendario Cantelmo');
   await expect(card.locator('.avviso-cal')).toContainText('inizia alle 19:00, la descrizione dice Load-in 18:00');
   await page.screenshot({ path: `test-results/due-calendari-${info.project.name}.png`, fullPage: true });
-  console.log('LARGHI', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('.kv dd *')].filter(e => e.scrollWidth > 380).map(e => e.tagName + '.' + e.className + ' sw=' + e.scrollWidth + ' ' + getComputedStyle(e).whiteSpace + ' ' + (e.textContent || '').slice(0, 50)))));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 
   // Separa (due tocchi): torna l'evento di CoolClub, quello di Cantelmo diventa un evento a sé

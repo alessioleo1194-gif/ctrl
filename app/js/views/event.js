@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { h, icon, toast, loading } from '../ui.js';
-import { store, navigate, upsertEvent } from '../app.js';
+import { store, navigate, upsertEvent, loadEvents, refreshList } from '../app.js';
 import { dateRange, timeRange, orarioGiornata, stamp, shortDate } from '../format.js';
 import { openEventForm } from './eventForm.js';
 import { allegatiCard } from './allegati.js';
@@ -124,10 +124,16 @@ function draw(pane, ev, extra) {
       h('div', { class: 'desc-cc' }, h('span', { class: 'desc-cc-t' }, 'Da CoolClub PRODUZIONE'), h('div', { class: 'pre' }, sotto)));
   };
   const fonti = (ev.fonti || '').split('+').filter(Boolean);
+  /** Unisci / Separa / "diversi": il server rilegge i calendari (qualche secondo) e può nascere o sparire un evento: si rilegge l'elenco. */
   const lunga = async (btn, testo, fn) => {
     btn.disabled = true; const prima = btn.textContent; btn.textContent = testo;
-    try { const upd = await fn(); upsertEvent(upd); if (shellSelected(upd.id)) draw(pane, upd); return upd; }
-    catch (e) { toast(e.message, 'err'); btn.disabled = false; btn.textContent = prima; }
+    try {
+      const upd = await fn();
+      await loadEvents(true).catch(() => {});
+      upsertEvent(upd); refreshList();
+      if (shellSelected(upd.id)) draw(pane, upd);
+      return upd;
+    } catch (e) { toast(e.message, 'err'); btn.disabled = false; btn.textContent = prima; }
   };
   const fonteCal = () => {
     let armato = false;

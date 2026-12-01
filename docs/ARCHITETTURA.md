@@ -68,6 +68,16 @@ Material List in modalità **Ritiro**: checklist sul posto; la spunta è il camp
 **Modelli** (`28_Modelli.js`, tabella `modelli`, contenuto in `documenti_parti` come i documenti): liste e piani senza evento,
 senza spunte né date. Nel foglio "Parti da…" (modelli e documenti di altri eventi, `modelli.lista`/`modelli.get`) e
 "Salva come modello"; pagina `#/modelli/<tipo>` e contenuto `#/modello/<id>` con lo stesso foglio (`crea` di plan/materiali).
+Due calendari (0.15.0, `21_CalendarSync.js`), entrambi in sola lettura: CoolClub PRODUZIONE (`CALENDAR_ID`, chiave in `eventi.cal_key`)
+e Cantelmo PRODUZIONE (`CALENDAR_ID_CANTELMO`, chiave in `eventi.cal_key_cantelmo`; gli ID sono in `90_Setup.js`). Lo stesso evento è
+un solo evento CTRL: alla prima lettura un evento si aggancia a quello dell'altro calendario con stessa data e titolo simile
+(`somiglianza`, ≥ 0,75 e unico); se l'abbinamento è incerto nasce separato con `doppione` (l'Owner sceglie Unisci o "Sono eventi
+diversi", API `eventi.unisci|separa|diversi`, `separati` ricorda le scelte). Evento unito: titolo "Cantelmo: " + titolo, date, orari e
+descrizione da Cantelmo; luogo e colore da CoolClub (luogo predefinito "Officine Cantelmo, Lecce"); sotto la descrizione Cantelmo la
+riga "— Da CoolClub PRODUZIONE —" e la descrizione CoolClub (nomi dello staff per le proposte). Orari Cantelmo = Load-in / Load-out:
+"load in" o "conv. tecnico" scritti nella descrizione, altrimenti l'inizio; la fine dell'evento o, se è tutto il giorno, "fine"
+nella descrizione; differenza tra inizio e load in in `orari_nota`. Annullato solo se sparisce da tutti i suoi calendari; se Cantelmo
+non si legge, i suoi eventi restano come sono e l'errore va in `sync_esito.cantelmo`. Le correzioni a mano vincono come prima.
 Lettura degli allegati in CTRL (`views/lettore.js`): PDF disegnati con pdf.js 4.10.38 (build legacy in `app/vendor`, caricato
 alla prima lettura) e foto; Word ed Excel si scaricano soltanto.
 Nel Plan la colonna Section vale per tutte le righe sotto finché non ne scrivi un'altra (si parte da Pre Show);
