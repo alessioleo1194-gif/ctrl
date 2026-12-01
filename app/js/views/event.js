@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { h, icon, toast, loading } from '../ui.js';
 import { store, navigate, upsertEvent } from '../app.js';
-import { dateRange, timeRange, orarioGiornata, stamp } from '../format.js';
+import { dateRange, timeRange, orarioGiornata, stamp, shortDate } from '../format.js';
 import { openEventForm } from './eventForm.js';
 import { allegatiCard } from './allegati.js';
 import { staffCard } from './staff.js';
@@ -112,6 +112,56 @@ function draw(pane, ev, extra) {
           h('button', { class: 'btn sm', type: 'button', onclick: () => chiama(k, 'tieni') }, 'Tieni il mio'),
           h('button', { class: 'btn sm primary', type: 'button', onclick: () => chiama(k, 'usa') }, 'Usa quello del Calendar')) : null)));
   };
+  /* ── due calendari (CoolClub PRODUZIONE + Cantelmo PRODUZIONE) ───────────────────────────────── */
+  const SEP = '— Da CoolClub PRODUZIONE —';
+  /** Descrizione di Cantelmo con sotto, separata, quella di CoolClub (dove sono scritti i nomi dello staff). */
+  const descrizione = (testo) => {
+    if (!testo) return h('div', { class: 'pre' }, '—');
+    const i = testo.indexOf(SEP);
+    if (i < 0) return h('div', { class: 'pre' }, testo);
+    const sopra = testo.slice(0, i).trim(), sotto = testo.slice(i + SEP.length).trim();
+    return h('div', {}, sopra ? h('div', { class: 'pre' }, sopra) : null,
+      h('div', { class: 'desc-cc' }, h('span', { class: 'desc-cc-t' }, 'Da CoolClub PRODUZIONE'), h('div', { class: 'pre' }, sotto)));
+  };
+  const fonti = (ev.fonti || '').split('+').filter(Boolean);
+  const lunga = async (btn, testo, fn) => {
+    btn.disabled = true; const prima = btn.textContent; btn.textContent = testo;
+    try { const upd = await fn(); upsertEvent(upd); if (shellSelected(upd.id)) draw(pane, upd); return upd; }
+    catch (e) { toast(e.message, 'err'); btn.disabled = false; btn.textContent = prima; }
+  };
+  const fonteCal = () => {
+    let armato = false;
+    const separa = p.creareEventi && fonti.length === 2 ? h('button', { class: 'btn sm ghost', type: 'button', onclick: (e) => {
+      const b = e.currentTarget;
+      if (!armato) { armato = true; b.textContent = 'Conferma: separa'; setTimeout(() => { if (b.isConnected && !b.disabled) { armato = false; b.textContent = 'Separa'; } }, 3500); return; }
+      lunga(b, 'Separo…', () => api('eventi.separa', { id: ev.id })).then(u => u && toast('Eventi separati: quello di Cantelmo è ora un evento a sé'));
+    } }, 'Separa') : null;
+    return h('div', { class: 'fonte-cal' },
+      fonti.length ? h('div', { class: 'tags' },
+        fonti.includes('cantelmo') ? h('span', { class: 'src-cal ct' }, 'Cantelmo PRODUZIONE') : null,
+        fonti.includes('coolclub') ? h('span', { class: 'src-cal cc' }, 'CoolClub PRODUZIONE') : null, separa) : null,
+      h('p', { class: 'help' }, (fonti.length === 2 ? 'Stesso evento nei due calendari: i dati vengono da Cantelmo PRODUZIONE. CTRL legge i calendari soltanto. ' : 'Arriva dal Google Calendar, che CTRL legge soltanto. ')
+        + 'Titolo, data, luogo e descrizione si correggono con Modifica, gli orari nella giornata: le tue correzioni restano anche quando il Calendar si aggiorna, e se il Calendar cambia lo stesso dato ti viene segnalato.'));
+  };
+  /** Solo Owner: orari diversi nel calendario Cantelmo e possibile doppione da decidere. */
+  const avvisiCal = () => {
+    const out = [];
+    if (p.creareEventi && ev.orari_nota) out.push(h('div', { class: 'alert-lv lv-arancio avviso-cal', role: 'status' }, h('div', {}, h('b', {}, 'Orari diversi nel calendario Cantelmo. '), ev.orari_nota)));
+    if (p.creareEventi && ev.doppione) {
+      const d = ev.doppione;
+      const unisci = h('button', { class: 'btn sm primary', type: 'button', onclick: (e) => lunga(e.currentTarget, 'Unisco…', () => api('eventi.unisci', { id: ev.id, con: d.id })).then(u => {
+        if (!u) return;
+        toast('Eventi uniti'); if (u.id !== ev.id) navigate('#/e/' + u.id);
+      }) }, 'Unisci');
+      const diversi = h('button', { class: 'btn sm', type: 'button', onclick: (e) => lunga(e.currentTarget, 'Salvo…', () => api('eventi.diversi', { id: ev.id })) }, 'Sono eventi diversi');
+      out.push(h('div', { class: 'alert-lv lv-arancio avviso-cal', role: 'status' },
+        h('div', {}, h('b', {}, 'Possibile doppione. '), 'Forse è lo stesso evento di «', h('a', { href: '#/e/' + d.id }, d.titolo), '» (' + shortDate(d.data) + '), che arriva dall\'altro calendario. CTRL non li ha uniti perché non ne è sicuro. Unendo resta l\'evento che ha già documenti, file o staff.'),
+        h('div', { class: 'row' }, unisci, diversi)));
+    }
+    return out.length ? h('div', { class: 'avvisi-cal' }, out) : null;
+  };
+  const shellSelected = (id) => pane.isConnected && id === ev.id;
+
   const info = h('section', { class: 'card' },
     h('header', {}, h('span', { class: 'label' }, 'Informazioni'),
       p.creareEventi ? h('button', { class: 'btn', onclick: () => openEventForm(ev, (upd) => draw(pane, upd)) }, icon('edit'), 'Modifica') : null),
@@ -121,9 +171,10 @@ function draw(pane, ev, extra) {
         h('dt', {}, 'Data'), h('dd', {}, dateRange(ev), nota('data', 'data_fine')),
         h('dt', {}, 'Orario'), h('dd', { class: 'mono' }, orarioEvento(ev) || 'Tutto il giorno'),
         h('dt', {}, 'Luogo'), h('dd', {}, ev.luogo ? h('a', { href: mapsUrl, target: '_blank', rel: 'noopener' }, ev.luogo) : '—', nota('luogo')),
-        h('dt', {}, 'Descrizione'), h('dd', { class: 'pre' }, ev.descrizione || '—', nota('descrizione')),
+        h('dt', {}, 'Descrizione'), h('dd', {}, descrizione(ev.descrizione), nota('descrizione')),
         p.admin ? null : [h('dt', {}, 'Staff'), h('dd', {}, (ev.staff || []).length ? h('div', { class: 'names', style: { marginTop: 0 } }, ev.staff.map(nomeTag)) : '—')],
-        daCal ? [h('dt', {}, 'Fonte'), h('dd', { class: 'help' }, 'Arriva dal Google Calendar, che CTRL legge soltanto. Titolo, data, luogo e descrizione si correggono con Modifica, gli orari nella giornata: le tue correzioni restano anche quando il Calendar si aggiorna, e se il Calendar cambia lo stesso dato ti viene segnalato.')] : null)));
+        daCal ? [h('dt', {}, 'Fonte'), h('dd', {}, fonteCal())] : null),
+      avvisiCal()));
 
   // chi non è nello staff vede l'evento ma non documenti, file e note
   const bloccato = ev.accesso === false;

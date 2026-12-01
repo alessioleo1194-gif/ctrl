@@ -18,6 +18,7 @@
   --mat: #c4600c;
   --warn: #a8740a;
   --danger: #c62828;
+  --cal-ct: #7b3fe4;   /* etichetta Cantelmo PRODUZIONE (CoolClub usa --accent) */
   --danger-soft: #fdecec;
   --focus: #1d5fe0;
   --shadow: 0 8px 28px rgba(17, 20, 26, .14);
@@ -41,7 +42,7 @@
     --bg: #0c0e11; --surface: #14171c; --surface-2: #191d23; --line: #242a32; --line-strong: #343c47;
     --text: #e9ecf0; --mute: #98a1ae; --faint: #6b7482; --accent: #5b93ff; --accent-ink: #08101f;
     --accent-soft: #15233d; --ok: #36c27a; --mat: #f2933a; --warn: #e5b53a; --danger: #f06363;
-    --danger-soft: #2c1517; --focus: #7aa7ff; --shadow: 0 10px 34px rgba(0, 0, 0, .55);
+    --danger-soft: #2c1517; --focus: #7aa7ff; --shadow: 0 10px 34px rgba(0, 0, 0, .55); --cal-ct: #b48cff;
     color-scheme: dark;
   }
 }
@@ -49,7 +50,7 @@
   --bg: #0c0e11; --surface: #14171c; --surface-2: #191d23; --line: #242a32; --line-strong: #343c47;
   --text: #e9ecf0; --mute: #98a1ae; --faint: #6b7482; --accent: #5b93ff; --accent-ink: #08101f;
   --accent-soft: #15233d; --ok: #36c27a; --mat: #f2933a; --warn: #e5b53a; --danger: #f06363;
-  --danger-soft: #2c1517; --focus: #7aa7ff; --shadow: 0 10px 34px rgba(0, 0, 0, .55);
+  --danger-soft: #2c1517; --focus: #7aa7ff; --shadow: 0 10px 34px rgba(0, 0, 0, .55); --cal-ct: #b48cff;
   color-scheme: dark;
 }
 
@@ -785,3 +786,15 @@ button.link { border: 0; background: none; padding: 0; font: inherit; font-weigh
 .mod-azioni { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 @media (max-width: 560px) { .mod-riga { grid-template-columns: 1fr; } .mod-azioni { justify-content: flex-start; } }
 .mod-nome-campo { max-width: 520px; }
+
+/* ---------- due calendari: fonte, descrizione CoolClub, avvisi per l'Owner ---------- */
+.fonte-cal { display: grid; gap: 6px; }
+.fonte-cal .tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fonte-cal .help { margin: 0; }
+.src-cal { display: inline-flex; align-items: center; font: 700 10.5px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; padding: 4px 7px; border-radius: 5px; border: 1px solid; }
+.src-cal.cc { color: var(--accent); border-color: var(--accent); }
+.src-cal.ct { color: var(--cal-ct); border-color: var(--cal-ct); }
+.desc-cc { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line-strong); color: var(--mute); font-size: 13.5px; }
+.desc-cc-t { display: block; margin-bottom: 4px; font: 700 10.5px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--faint); }
+.avvisi-cal { display: grid; gap: 8px; margin-top: 12px; }
+.avviso-cal .row { margin-top: 8px; }

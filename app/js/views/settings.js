@@ -339,7 +339,8 @@ function syncCard(settings) {
   const show = (s) => {
     const e = s.sync?.esito ? safeJson(s.sync.esito) : null;
     info.textContent = s.sync?.ultimo
-      ? `Ultima sincronizzazione: ${stamp(s.sync.ultimo)}` + (e && !e.errore ? ` · ${e.creati} nuovi, ${e.aggiornati} aggiornati, ${e.annullati} annullati` : e?.errore ? ` · errore: ${e.errore}` : '')
+      ? `Ultima sincronizzazione: ${stamp(s.sync.ultimo)}` + (e && !e.errore ? ` · ${e.creati} nuovi, ${e.aggiornati} aggiornati, ${e.annullati} annullati` + (e.uniti ? `, ${e.uniti} uniti` : '') + (e.doppioni ? ` · ${e.doppioni} possibili doppioni da controllare` : '') : e?.errore ? ` · errore: ${e.errore}` : '')
+        + (e?.cantelmo?.errore ? ` · Cantelmo PRODUZIONE: ${e.cantelmo.errore}` : '')
       : 'Nessuna sincronizzazione ancora eseguita.';
   };
   show(settings);
@@ -347,7 +348,7 @@ function syncCard(settings) {
     btn.disabled = true; btn.textContent = 'Sincronizzazione…';
     try {
       const r = await api('sync.run', {});
-      toast(`Calendar: ${r.creati} nuovi, ${r.aggiornati} aggiornati, ${r.annullati} annullati`);
+      toast(`Calendar: ${r.creati} nuovi, ${r.aggiornati} aggiornati, ${r.annullati} annullati` + (r.uniti ? `, ${r.uniti} uniti` : '') + (r.cantelmo?.errore ? ` · ${r.cantelmo.errore}` : ''), r.cantelmo?.errore ? 'err' : undefined);
       store.settings = await api('impostazioni.get', {});
       show(store.settings);
       await loadEvents(true);
@@ -357,7 +358,7 @@ function syncCard(settings) {
   return h('section', { class: 'card' },
     h('header', {}, h('span', { class: 'label' }, 'Google Calendar'), btn),
     h('div', { class: 'in', style: { display: 'grid', gap: '6px' } }, info,
-      h('p', { class: 'help' }, 'La sincronizzazione automatica legge il calendario "CoolClub PRODUZIONE" ogni ora, da 30 giorni fa a un anno avanti.')));
+      h('p', { class: 'help' }, 'La sincronizzazione automatica legge ogni ora i calendari "CoolClub PRODUZIONE" e "Cantelmo PRODUZIONE" (solo lettura), da 30 giorni fa a un anno avanti. Lo stesso evento nei due calendari diventa un solo evento con i dati di Cantelmo PRODUZIONE.')));
 }
 
 function themeCard() {

@@ -1,0 +1,285 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { loadBackend, call } from '../mocks/google.mjs';
+
+const ADMIN = 'admin@example.com';
+const DB = '1QULIEIzC0ckd7oZ9aeNvyObtM3vNA-5P-hEVDBQpO4I';
+
+const isoDay = (offset) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date(Date.now() + offset * 86400000));
+
+/** Istante UTC (ISO) in cui a Roma sono le `hm` del giorno `day`: i test non dipendono da ora legale o solare. */
+function rome(day, hm) {
+  for (const off of [0, 1, 2, 3]) {
+    const d = new Date(`${day}T${hm}:00Z`);
+    d.setUTCHours(d.getUTCHours() - off);
+    const f = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+    if (f.replace(' ', 'T') === `${day}T${hm}`) return d.toISOString();
+  }
+  throw new Error('orario non trovabile ' + day + ' ' + hm);
+}
+
+const tutto = (id, title, a, b, extra = {}) => ({ id, title, allDay: true, start: isoDay(a), end: isoDay(b), description: '', ...extra });
+const orario = (id, title, giorno, da, dayFine, a, extra = {}) => ({ id, title, allDay: false, start: rome(isoDay(giorno), da), end: rome(isoDay(dayFine), a), description: '', ...extra });
+
+function boot(cal = []) {
+  const env = loadBackend({ adminEmail: ADMIN, calendarEvents: cal });
+  env.ctx.setupProduzione();
+  env.token = login(env);
+  return env;
+}
+
+function login(env, email = ADMIN) {
+  env.state.cache.clear();
+  call(env.ctx, 'auth.requestCode', { email });
+  const code = env.state.mails.at(-1).subject.match(/(\d{6})/)[1];
+  return call(env.ctx, 'auth.verifyCode', { email, code }).data.token;
+}
+
+const ok = (r) => { assert.equal(r.ok, true, JSON.stringify(r)); return r.data; };
+const grezze = (env, name) => env.getSS(DB).getSheetByName(name).rows();
+const rows = (env, name) => { const [h, ...r] = grezze(env, name); return r.map(a => Object.fromEntries(h.map((k, i) => [k, a[i]]))); };
+const sync = (env) => ok(call(env.ctx, 'sync.run', {}, env.token));
+const eventi = (env, token = env.token) => ok(call(env.ctx, 'eventi.list', {}, token));
+
+/**
+ * 0.15.0 · Due calendari (CoolClub PRODUZIONE + Cantelmo PRODUZIONE), entrambi in sola lettura. Dati veri del 1/12/2026
+ * (titoli e descrizioni copiati dai calendari), spostati a giorni relativi a oggi.
+ */
+const impostaCal = (env, cal) => { env.state.calendar.events = cal; };
+const evTitolo = (env, t, token = env.token) => eventi(env, token).filter(e => e.titolo === t);
+const uno = (env, t, token) => { const l = evTitolo(env, t, token); assert.equal(l.length, 1, t + ': ' + l.length); return l[0]; };
+const dettaglio = (env, id, token = env.token) => ok(call(env.ctx, 'eventi.get', { id }, token));
+const cantelmo = (env, list) => { env.state.cantelmo.events = list; };
+const FONTE = 'Fonte: Calendario Cantelmo 2026-2027';
+
+const coolclub = () => [
+  tutto('cc-adisu', 'Cantelmo: Festa ADISU', 3, 4, { location: 'Officine Cantelmo, Lecce', description: FONTE + '\nFederico', color: '11' }),
+  tutto('cc-cecilia', 'Cantelmo: Cecilia Forastieri - standup', 5, 6, { location: 'Officine Cantelmo, Lecce', description: FONTE }),
+  orario('cc-legacoop', 'Cantelmo: Legacoop', 5, '09:30', 5, '17:30', { location: 'Officine Cantelmo, Lecce', description: 'Sala Vetri. ' + FONTE }),
+  orario('cc-mediateca', 'Mediateca: Legacoop', 5, '09:30', 5, '17:30', { location: 'Mediateca, Officine Cantelmo, Lecce', description: FONTE }),
+  tutto('cc-intima', 'Cantelmo: Intima by HOLO', 6, 7, { location: 'Officine Cantelmo, Lecce', description: FONTE }),
+  tutto('cc-semar', 'Cantelmo: Semar', 8, 9, { location: 'Officine Cantelmo, Lecce', description: FONTE }),
+  tutto('cc-mercatini', 'Cantelmo: Mercatini di Natale', 7, 9, { location: 'Officine Cantelmo, Lecce', description: FONTE })
+];
+const ct = () => [
+  orario('ct-adisu', 'Festa Adisu', 3, '19:00', 4, '00:00', { description: 'Load in: 18:00\nStart: 19:00\nFine: 00:00\n\nSet up dj set + 1 cassa spia' }),
+  tutto('ct-cecilia', 'Cecilia Forastieri', 5, 6, { description: "Impianto Dap + 1 mic + asta + luci per illuminare l'artista (si esibirà davanti alle paratie nere)\nload in: 19:00\ninizio: 21:00\nfine: 00:00" }),
+  tutto('ct-intima', 'Intima ', 6, 7, { description: 'Fender con 3 mic' }),
+  orario('ct-coro', 'Concerto Coro', 7, '20:30', 7, '21:30', { description: '4 mic a condensatore + 2 mic plamari wireless + 1 mic ad archetto + 1 monitor da palco + mixer + luci bianche colorate [conv. tecnico: 19:00]' }),
+  tutto('ct-semar', 'SEMAR', 8, 9, { description: 'Set up dj set + utilizzo proiettore\nload in: 19:00\nstart: 21:00\nfine: 02:00' })
+];
+function bootDue({ conCantelmo = true } = {}) {
+  const env = boot(coolclub());
+  utente(env, 'federico@example.com', 'Federico Bianchi');
+  if (conCantelmo) cantelmo(env, ct());
+  return env;
+}
+function utente(env, email, nome, ruolo = 'PRODUCTION') { ok(call(env.ctx, 'utenti.save', { email, nome, ruolo }, env.token)); }
+
+test('somiglianza dei titoli: i casi reali dei due calendari', () => {
+  const env = boot([]);
+  const s = env.ctx.CalendarSync.somiglianza;
+  for (const [a, b] of [['Cantelmo: Festa ADISU', 'Festa Adisu'], ['Cantelmo: Cecilia Forastieri - standup', 'Cecilia Forastieri'],
+    ['Cantelmo: Intima by HOLO', 'Intima '], ['Cantelmo: Semar', 'SEMAR'], ['Cantelmo: Angelo Amaro - standup', 'Angelo Amaro'],
+    ['Cantelmo: Capodanno Mena', 'CAPODANNO MENA'], ['Cantelmo: Carmine Del Grosso', 'Carmine Del Grosso']]) {
+    assert.ok(s(a, b) >= 0.75, `${a} = ${b}: ${s(a, b)}`);
+  }
+  for (const [a, b] of [['Cantelmo: Legacoop', 'Cecilia Forastieri'], ['Mediateca: Legacoop', 'Cecilia Forastieri'], ['Cantelmo: Mercatini di Natale', 'Concerto Coro'],
+    ['Castello volante: scar', 'SEMAR'], ['Cantelmo: Legacoop', 'Intima ']]) {
+    assert.ok(s(a, b) < 0.4, `${a} ≠ ${b}: ${s(a, b)}`);
+  }
+  const o = env.ctx.CalendarSync.oraScritta;
+  assert.equal(o('Load in: 18:00\nStart: 19:00', ['\\bload\\s*-?\\s*in\\b']), '18:00');
+  assert.equal(o('… luci bianche colorate [conv. tecnico: 19:00]', ['\\bload\\s*-?\\s*in\\b', '\\bconv\\.?\\s*tecnico\\b']), '19:00');
+  assert.equal(o('load in: 9.30', ['\\bload\\s*-?\\s*in\\b']), '09:30');
+  assert.equal(o('a fine serata', ['\\bfine\\b']), '');
+});
+
+test('unione: un evento per coppia, dati da Cantelmo (titolo con "Cantelmo: "), luogo e colore da CoolClub, descrizione CoolClub sotto', () => {
+  const env = bootDue();
+  const r = sync(env);
+  assert.equal(r.uniti, 4);
+  assert.deepEqual(r.cantelmo, { letti: 5 });
+  const tutti = eventi(env);
+  assert.equal(tutti.length, 8, 'sette di CoolClub + Concerto Coro: ' + tutti.map(e => e.titolo).join(' | '));
+  for (const vecchio of ['Cantelmo: Festa ADISU', 'Cantelmo: Cecilia Forastieri - standup', 'Cantelmo: Intima by HOLO', 'Cantelmo: Semar']) assert.equal(evTitolo(env, vecchio).length, 0, vecchio);
+
+  const adisu = uno(env, 'Cantelmo: Festa Adisu');
+  assert.equal(adisu.fonti, 'coolclub+cantelmo');
+  assert.equal(adisu.luogo, 'Officine Cantelmo, Lecce');
+  assert.equal(adisu.colore, '#d50000', 'colore di CoolClub');
+  assert.equal(adisu.descrizione, 'Load in: 18:00\nStart: 19:00\nFine: 00:00\n\nSet up dj set + 1 cassa spia\n\n— Da CoolClub PRODUZIONE —\n' + FONTE + '\nFederico');
+  assert.deepEqual([adisu.ora_inizio, adisu.ora_fine], ['18:00', '00:00']);
+  assert.equal(adisu.giorni.length, 1);
+  assert.deepEqual([adisu.giorni[0].ora_inizio, adisu.giorni[0].ora_fine], ['18:00', '00:00']);
+  assert.match(dettaglio(env, adisu.id).orari_nota, /inizia alle 19:00, la descrizione dice Load-in 18:00/);
+
+  // tutto il giorno con orari scritti: una giornata sola anche oltre mezzanotte
+  const semar = uno(env, 'Cantelmo: SEMAR');
+  assert.deepEqual([semar.data, semar.data_fine, semar.ora_inizio, semar.ora_fine], [isoDay(8), isoDay(8), '19:00', '02:00']);
+  assert.equal(semar.giorni.length, 1);
+  assert.equal(dettaglio(env, semar.id).orari_nota, '', 'nessuna differenza: è un evento tutto il giorno');
+  const cecilia = uno(env, 'Cantelmo: Cecilia Forastieri');
+  assert.deepEqual([cecilia.ora_inizio, cecilia.ora_fine], ['19:00', '00:00']);
+  const intima = uno(env, 'Cantelmo: Intima');
+  assert.deepEqual([intima.ora_inizio, intima.ora_fine, intima.giorni[0].ora_inizio], ['', '', '']);
+
+  // solo in Cantelmo: evento nuovo, luogo predefinito, colore del calendario Cantelmo, conv. tecnico come Load-in
+  const coro = uno(env, 'Cantelmo: Concerto Coro');
+  assert.equal(coro.fonti, 'cantelmo');
+  assert.equal(coro.luogo, 'Officine Cantelmo, Lecce');
+  assert.equal(coro.colore, '#b39ddb');
+  assert.deepEqual([coro.ora_inizio, coro.ora_fine], ['19:00', '21:30']);
+  assert.match(dettaglio(env, coro.id).orari_nota, /inizia alle 20:30/);
+
+  // non sono doppioni: Legacoop e Mediateca dello stesso giorno restano solo CoolClub e nessuno è segnalato
+  assert.equal(uno(env, 'Cantelmo: Legacoop').fonti, 'coolclub');
+  assert.equal(uno(env, 'Mediateca: Legacoop').fonti, 'coolclub');
+  assert.ok(!eventi(env).some(e => dettaglio(env, e.id).doppione), 'nessun possibile doppione');
+
+  // lo staff nominato nella descrizione CoolClub resta proposto
+  const s = ok(call(env.ctx, 'staff.evento', { evento_id: adisu.id }, env.token));
+  assert.deepEqual(s.proposte.map(p => p.email), ['federico@example.com']);
+
+  // una seconda sincronizzazione non cambia niente
+  const r2 = sync(env);
+  assert.deepEqual([r2.creati, r2.aggiornati, r2.uniti, r2.annullati], [0, 0, 0, 0]);
+});
+
+test('unione di un evento già lavorato: resta lo stesso evento (id, note, documenti); la correzione a mano vince', () => {
+  const env = bootDue({ conCantelmo: false });
+  sync(env);
+  const prima = uno(env, 'Cantelmo: Festa ADISU');
+  const corr = ok(call(env.ctx, 'eventi.update', { id: prima.id, versione: prima.versione, luogo: 'Sala Grande, Officine Cantelmo' }, env.token));
+  ok(call(env.ctx, 'eventi.update', { id: prima.id, versione: corr.versione, note: 'Carico dal retro' }, env.token));
+  const prod = ok(call(env.ctx, 'produzione.assicura', { evento_id: prima.id }, env.token));
+  cantelmo(env, ct());
+  sync(env);
+  const dopo = uno(env, 'Cantelmo: Festa Adisu');
+  assert.equal(dopo.id, prima.id);
+  assert.equal(dopo.luogo, 'Sala Grande, Officine Cantelmo', 'la correzione a mano resta');
+  const d = dettaglio(env, dopo.id);
+  assert.equal(d.note, 'Carico dal retro');
+  assert.equal(d.produzione_id, prod.id);
+});
+
+test('un evento sparisce da un solo calendario: resta attivo con i dati dell\'altro; da tutti e due: annullato', () => {
+  const env = bootDue();
+  sync(env);
+  const id = uno(env, 'Cantelmo: Festa Adisu').id;
+  // tolto da Cantelmo: torna come in CoolClub
+  cantelmo(env, ct().filter(e => e.id !== 'ct-adisu'));
+  sync(env);
+  let e = dettaglio(env, id);
+  assert.deepEqual([e.stato, e.titolo, e.fonti, e.ora_inizio, e.orari_nota], ['attivo', 'Cantelmo: Festa ADISU', 'coolclub', '', '']);
+  assert.ok(rows(env, 'storico').some(s => s.evento_id === id && s.azione === 'fonti' && s.dopo === 'coolclub'));
+  // ricompare in Cantelmo e sparisce da CoolClub: attivo con i dati di Cantelmo
+  cantelmo(env, ct());
+  impostaCal(env, coolclub().filter(x => x.id !== 'cc-adisu'));
+  sync(env);
+  e = dettaglio(env, id);
+  assert.deepEqual([e.stato, e.titolo, e.fonti], ['attivo', 'Cantelmo: Festa Adisu', 'cantelmo']);
+  assert.equal(e.descrizione.includes('Da CoolClub'), false);
+  // sparito da tutti e due: annullato
+  cantelmo(env, ct().filter(x => x.id !== 'ct-adisu'));
+  sync(env);
+  assert.equal(dettaglio(env, id).stato, 'annullato');
+  // solo CoolClub, come sempre
+  impostaCal(env, coolclub().filter(x => x.id !== 'cc-adisu' && x.id !== 'cc-mercatini'));
+  sync(env);
+  assert.equal(eventi(env).some(x => x.titolo === 'Cantelmo: Mercatini di Natale' && x.stato === 'attivo'), false);
+});
+
+test('Cantelmo non raggiungibile o non configurato: CoolClub si sincronizza, nulla di Cantelmo si annulla, l\'errore è nello stato', () => {
+  const env = bootDue();
+  sync(env);
+  const id = uno(env, 'Cantelmo: Festa Adisu').id;
+  const coro = uno(env, 'Cantelmo: Concerto Coro').id;
+  env.state.cantelmo.errore = 'Servizio non disponibile';
+  impostaCal(env, coolclub().concat([tutto('cc-nuovo', 'Cantelmo: Ricercatori alla Spina', 10, 11)]));
+  const r = sync(env);
+  assert.match(r.cantelmo.errore, /non riuscita: Servizio non disponibile/);
+  assert.equal(r.creati, 1, 'CoolClub continua');
+  assert.deepEqual([dettaglio(env, id).titolo, dettaglio(env, id).stato, dettaglio(env, coro).stato], ['Cantelmo: Festa Adisu', 'attivo', 'attivo']);
+  env.state.cantelmo.errore = '';
+  env.state.cantelmo.irraggiungibile = true;
+  assert.match(sync(env).cantelmo.errore, /non raggiungibile/);
+  assert.equal(dettaglio(env, coro).stato, 'attivo');
+  env.ctx.Config.setAll({ CALENDAR_ID_CANTELMO: '' });
+  assert.match(sync(env).cantelmo.errore, /non configurato/);
+  assert.equal(dettaglio(env, coro).stato, 'attivo');
+});
+
+test('abbinamento incerto: due candidati uguali → evento separato e possibile doppione (solo Owner); Unisci e "Sono eventi diversi"', () => {
+  const env = boot([
+    tutto('cc-k1', 'Cantelmo: Karaoke Indie', 4, 5, { description: FONTE }),
+    tutto('cc-k2', 'Cantelmo: Karaoke Indie', 4, 5, { description: 'Seconda sala' }),
+    tutto('cc-opz', 'Cantelmo: Opzione Coolclub (TBC)', 6, 7, { description: 'Da confermare. ' + FONTE })
+  ]);
+  utente(env, 'viewer@example.com', 'Vera Viewer', 'VIEWER');
+  cantelmo(env, [tutto('ct-k', 'Karaoke Indie', 4, 5, { description: 'load in: 20:00\nfine: 01:00' }),
+    tutto('ct-cc', 'Coolclub party', 6, 7, { description: 'load in: 19:00' })]);
+  const r = sync(env);
+  assert.equal(r.uniti, 0);
+  assert.equal(r.doppioni, 2);
+  const k = evTitolo(env, 'Cantelmo: Karaoke Indie').find(e => e.fonti === 'cantelmo');
+  assert.equal(evTitolo(env, 'Cantelmo: Karaoke Indie').length, 3, 'due CoolClub + uno Cantelmo, non uniti');
+  const d = dettaglio(env, k.id);
+  assert.ok(d.doppione && /Karaoke Indie/.test(d.doppione.titolo));
+  const viewer = login(env, 'viewer@example.com');
+  ok(call(env.ctx, 'staff.gestisci', { evento_id: k.id, azione: 'aggiungi', email: 'viewer@example.com' }, env.token));
+  const dv = dettaglio(env, k.id, viewer);
+  assert.equal(dv.doppione, undefined);
+  assert.equal(dv.orari_nota, undefined);
+  assert.equal(call(env.ctx, 'eventi.unisci', { id: k.id, con: d.doppione.id }, viewer).error.code, 'FORBIDDEN');
+
+  // Unisci: resta l'evento CoolClub (k.id ha staff: resta k.id), l'altro si archivia; dati da Cantelmo
+  const u = ok(call(env.ctx, 'eventi.unisci', { id: k.id, con: d.doppione.id }, env.token));
+  assert.equal(u.id, k.id, 'resta quello con lo staff');
+  assert.equal(u.fonti, 'coolclub+cantelmo');
+  assert.deepEqual([u.ora_inizio, u.ora_fine], ['20:00', '01:00']);
+  assert.equal(dettaglio(env, d.doppione.id).stato, 'archiviato');
+  assert.ok(!dettaglio(env, u.id).doppione);
+  sync(env);
+  assert.equal(evTitolo(env, 'Cantelmo: Karaoke Indie').filter(e => e.stato !== 'archiviato').length, 2, 'niente rinasce');
+
+  // somiglianza bassa: segnalato, "Sono eventi diversi" lo toglie per sempre
+  const party = uno(env, 'Cantelmo: Coolclub party');
+  const dp = dettaglio(env, party.id);
+  assert.equal(dp.doppione.titolo, 'Cantelmo: Opzione Coolclub (TBC)');
+  ok(call(env.ctx, 'eventi.diversi', { id: party.id }, env.token));
+  sync(env);
+  assert.ok(!dettaglio(env, party.id).doppione);
+  assert.equal(uno(env, 'Cantelmo: Opzione Coolclub (TBC)').fonti, 'coolclub');
+});
+
+test('Unisci rifiuta se tutti e due gli eventi hanno già lavoro dentro; Separa divide un evento unito e non si riunisce da solo', () => {
+  const env = bootDue();
+  sync(env);
+  const adisu = uno(env, 'Cantelmo: Festa Adisu');
+  const s = ok(call(env.ctx, 'eventi.separa', { id: adisu.id }, env.token));
+  assert.equal(s.titolo, 'Cantelmo: Festa ADISU');
+  assert.equal(s.fonti, 'coolclub');
+  const nuovo = uno(env, 'Cantelmo: Festa Adisu');
+  assert.notEqual(nuovo.id, adisu.id);
+  assert.equal(nuovo.fonti, 'cantelmo');
+  assert.ok(!dettaglio(env, nuovo.id).doppione, 'separati a mano: non si segnala come doppione');
+  sync(env);
+  assert.equal(uno(env, 'Cantelmo: Festa Adisu').id, nuovo.id);
+  assert.equal(uno(env, 'Cantelmo: Festa ADISU').id, adisu.id);
+  // tutti e due con note: Unisci si rifiuta
+  for (const id of [adisu.id, nuovo.id]) { const e = dettaglio(env, id); ok(call(env.ctx, 'eventi.update', { id, versione: e.versione, note: 'x' }, env.token)); }
+  const r = call(env.ctx, 'eventi.unisci', { id: nuovo.id, con: adisu.id }, env.token);
+  assert.equal(r.error.code, 'INVALID');
+  assert.match(r.error.message, /archiviane uno a mano/);
+});
+
+test('i calendari si leggono soltanto: nessun metodo di scrittura viene chiamato', () => {
+  const env = bootDue();
+  sync(env);
+  const cal = env.ctx.CalendarApp.getCalendarById(env.state.props.CALENDAR_ID_CANTELMO);
+  assert.deepEqual(Object.keys(cal).sort(), ['getColor', 'getEvents']);
+  const codice = fs.readFileSync(new URL('../../backend/src/21_CalendarSync.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../../backend/src/20_Events.js', import.meta.url), 'utf8');
+  assert.ok(!/createEvent|createAllDayEvent|deleteEvent|setTitle|setDescription|setTime|setLocation|setColor/.test(codice), 'nessuna scrittura sui calendari nel codice');
+});

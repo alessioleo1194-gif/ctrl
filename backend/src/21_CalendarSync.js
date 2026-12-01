@@ -1,16 +1,30 @@
 /**
- * CTRL · Sincronizzazione dal Google Calendar (solo lettura del calendario).
+ * CTRL · Sincronizzazione da DUE Google Calendar, entrambi solo in lettura:
+ *   - CoolClub PRODUZIONE  (proprietà CALENDAR_ID, chiave dell'evento in eventi.cal_key)
+ *   - Cantelmo PRODUZIONE  (proprietà CALENDAR_ID_CANTELMO, chiave in eventi.cal_key_cantelmo; facoltativo)
  *
  * Finestra: da 30 giorni fa a 365 giorni avanti.
- * - evento nuovo        → creato in CTRL (origine "calendar")
- * - evento cambiato     → aggiornati titolo, date, orari, luogo, descrizione, colore (tranne i dati corretti a mano in CTRL: se il Calendar cambia si segnala)
- * - evento sparito      → stato "annullato" (piano e materiale restano)
- * - evento ricomparso   → di nuovo "attivo"
- * - eventi "archiviati" e manuali non vengono mai toccati.
+ * - Lo stesso evento nei due calendari è UN solo evento CTRL. Alla prima volta che si vede un evento di un calendario lo si
+ *   aggancia all'evento dell'altro calendario con stessa data e titolo simile, se l'abbinamento è sicuro e unico; se è incerto
+ *   si crea separato e si segnala all'Owner come possibile doppione (Unisci / Sono eventi diversi).
+ * - Evento unito: titolo ("Cantelmo: " + titolo), date, orari e descrizione da Cantelmo PRODUZIONE; i campi vuoti da CoolClub
+ *   (luogo: se manca anche lì "Officine Cantelmo, Lecce"); colore di CoolClub. Sotto la descrizione Cantelmo resta quella di
+ *   CoolClub, dove sono scritti i nomi dello staff (le proposte di staff nascono da lì).
+ * - Orari Cantelmo = Load-in / Load-out: Load-in = "load in" (o "conv. tecnico") nella descrizione, altrimenti l'inizio;
+ *   Load-out = la fine dell'evento, o "fine" nella descrizione per gli eventi "tutto il giorno". Se l'inizio dell'evento e il
+ *   "load in" scritto non coincidono si segnala all'Owner (orari_nota).
+ * - I dati corretti a mano in CTRL vincono su entrambi i calendari (Events.patchSync).
+ * - Un evento diventa "annullato" solo se sparisce da tutti i calendari da cui arrivava; se Cantelmo non si riesce a leggere,
+ *   i suoi eventi restano come sono e l'errore va nello stato della sincronizzazione.
+ * - Eventi manuali non vengono mai toccati.
  */
 var CalendarSync = (function () {
   var PAST_DAYS = 30;
   var FUTURE_DAYS = 365;
+  var LUOGO_CANTELMO = 'Officine Cantelmo, Lecce';
+  var SEPARATORE_CC = '— Da CoolClub PRODUZIONE —';
+  var SICURO = 0.75;      // somiglianza dei titoli da cui si uniscono da soli
+  var DUBBIO = 0.4;       // da qui in su, con stessa data, si segnala un possibile doppione
 
   // Colori evento di Google Calendar (EventColor 1-11). Fonte: palette standard del Calendar.
   var EVENT_COLORS = {
@@ -53,72 +67,237 @@ var CalendarSync = (function () {
     return f;
   }
 
+  /** Un orario scritto nella descrizione dopo una delle etichette ("Load in: 18:00", "[conv. tecnico: 19:00]", "fine: 02:00"). */
+  function oraScritta(testo, etichette) {
+    for (var i = 0; i < etichette.length; i++) {
+      var m = new RegExp(etichette[i] + '\\s*:?\\s*(\\d{1,2})[:.](\\d{2})', 'i').exec(testo || '');
+      if (m && +m[1] < 24 && +m[2] < 60) return (m[1].length === 1 ? '0' : '') + m[1] + ':' + m[2];
+    }
+    return '';
+  }
+  var LOAD_IN = ['\\bload\\s*-?\\s*in\\b', '\\bconv\\.?\\s*tecnico\\b'];
+  var FINE = ['\\bfine\\b'];
+
+  /** Campi di un evento di Cantelmo PRODUZIONE: titolo con "Cantelmo: ", orari = Load-in / Load-out. */
+  function fieldsCantelmo(ev, calColor) {
+    var f = fieldsOf(ev, calColor);
+    var nome = String(ev.getTitle() || '').trim();
+    f.titolo = Util.text(/^cantelmo\s*:/i.test(nome) ? nome : 'Cantelmo: ' + (nome || '(senza titolo)'), 200);
+    var loadIn = oraScritta(f.descrizione, LOAD_IN);
+    var fine = oraScritta(f.descrizione, FINE);
+    f.orari_nota = '';
+    if (ev.isAllDayEvent()) {
+      // un solo giorno con orari scritti nella descrizione: la fine dopo mezzanotte resta la stessa giornata (+1)
+      if (loadIn && f.data_fine === f.data) { f.ora_inizio = loadIn; f.ora_fine = fine; }
+    } else if (loadIn && loadIn !== f.ora_inizio) {
+      f.orari_nota = 'Nel calendario Cantelmo l\'evento inizia alle ' + f.ora_inizio + ', la descrizione dice Load-in ' + loadIn + ': CTRL usa ' + loadIn + '.';
+      f.ora_inizio = loadIn;
+    }
+    return f;
+  }
+
+  /* ── somiglianza dei titoli ─────────────────────────────────────────────────────────────────────── */
+  var CODE = { standup: 1, stand: 1, up: 1, comedy: 1, by: 1, dj: 1, set: 1, live: 1, concerto: 1, in: 1, e: 1, di: 1, the: 1 };
+  function parole(t) {
+    var s = String(t || '').toLowerCase()
+      .replace(/[àáâä]/g, 'a').replace(/[èéêë]/g, 'e').replace(/[ìíîï]/g, 'i').replace(/[òóôö]/g, 'o').replace(/[ùúûü]/g, 'u');
+    s = s.replace(/^\s*[a-z ]{2,20}:\s*/, '');      // prefisso "Cantelmo:", "Mediateca:"…
+    s = s.replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9 ]/g, ' ');
+    return s.split(/\s+/).filter(function (w) { return w; });
+  }
+  /** 1 = stesso titolo; 0.9 = uno contiene l'altro e iniziano uguale ("Intima" / "Intima by HOLO"); altrimenti parole in comune. */
+  function somiglianza(a, b) {
+    var A = parole(a), B = parole(b);
+    if (!A.length || !B.length) return 0;
+    if (A.join(' ') === B.join(' ')) return 1;
+    var sa = {}, sb = {};
+    A.forEach(function (w) { sa[w] = 1; }); B.forEach(function (w) { sb[w] = 1; });
+    var corta = A.length <= B.length ? A : B, lunga = corta === A ? sb : sa;
+    if (A[0] === B[0] && corta.every(function (w) { return lunga[w]; })) return 0.9;
+    var utili = function (o) { return Object.keys(o).filter(function (w) { return !CODE[w]; }); };
+    var ua = utili(sa), ub = utili(sb);
+    var comuni = ua.filter(function (w) { return sb[w]; }).length;
+    return comuni / Math.max(ua.length, ub.length, 1);
+  }
+
+  function lista_(txt) {
+    try { var a = txt ? JSON.parse(txt) : []; return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; }
+  }
+
+  /** Legge un calendario; per Cantelmo un errore non ferma la sync di CoolClub. */
+  function leggi(calId, from, to, obbligatorio) {
+    var cal = calId ? CalendarApp.getCalendarById(calId) : null;
+    if (!cal) {
+      if (obbligatorio) throw new CtrlError('SERVER', 'Calendario non raggiungibile: controlla CALENDAR_ID e i permessi.');
+      return { letto: false, errore: calId ? 'Calendario Cantelmo PRODUZIONE non raggiungibile: controlla l\'accesso.' : 'Calendario Cantelmo PRODUZIONE non configurato.' };
+    }
+    try {
+      return { letto: true, colore: String(cal.getColor() || ''), eventi: cal.getEvents(from, to) };
+    } catch (e) {
+      if (obbligatorio) throw e;
+      return { letto: false, errore: 'Lettura del calendario Cantelmo PRODUZIONE non riuscita: ' + (e && e.message || e) };
+    }
+  }
+
+  /** Campi finali di un evento CTRL a partire da ciò che dicono i due calendari (uno dei due può mancare). */
+  function unisci(cc, ct) {
+    if (!ct) { var solo = {}; Events.CAL_FIELDS.forEach(function (k) { solo[k] = cc[k]; }); solo.orari_nota = ''; return solo; }
+    var f = {};
+    Events.CAL_FIELDS.forEach(function (k) { f[k] = ct[k]; });
+    f.orari_nota = ct.orari_nota || '';
+    if (!f.luogo) f.luogo = (cc && cc.luogo) || LUOGO_CANTELMO;
+    if (cc) {
+      f.colore = cc.colore;
+      if (cc.descrizione) f.descrizione = Util.text((ct.descrizione ? ct.descrizione + '\n\n' : '') + SEPARATORE_CC + '\n' + cc.descrizione, 5000);
+    }
+    return f;
+  }
+
   function run(actorEmail) {
-    var calId = Config.require('CALENDAR_ID');
-    var cal = CalendarApp.getCalendarById(calId);
-    if (!cal) throw new CtrlError('SERVER', 'Calendario non raggiungibile: controlla CALENDAR_ID e i permessi.');
-    var calColor = String(cal.getColor() || '');
     var now = new Date();
     var from = new Date(now.getTime() - PAST_DAYS * 86400000);
     var to = new Date(now.getTime() + FUTURE_DAYS * 86400000);
     var fromIso = Util.fmtDate(from), toIso = Util.fmtDate(to);
-    var events = cal.getEvents(from, to);
+    var ccCal = leggi(Config.require('CALENDAR_ID'), from, to, true);
+    var ctCal = leggi(Config.get('CALENDAR_ID_CANTELMO', ''), from, to, false);
+
+    // eventi letti (una sola volta ciascuno), con i campi già calcolati
+    function prepara(cal, campi) {
+      var out = [], visti = {};
+      (cal.eventi || []).forEach(function (ev) {
+        var key = keyOf(ev);
+        if (visti[key]) return;
+        visti[key] = true;
+        out.push({ key: key, f: campi(ev, cal.colore) });
+      });
+      return out;
+    }
+    var ccEv = prepara(ccCal, fieldsOf);
+    var ctEv = ctCal.letto ? prepara(ctCal, fieldsCantelmo) : [];
 
     return Db.withLock(function () {
       var stamp = Util.nowIso();
-      var byKey = {};
-      Db.all('eventi').forEach(function (r) { if (r.origine === 'calendar' && r.cal_key) byKey[r.cal_key] = r; });
-      var seen = {};
-      var res = { creati: 0, aggiornati: 0, annullati: 0, riattivati: 0, letti: events.length };
+      var res = { creati: 0, aggiornati: 0, annullati: 0, riattivati: 0, uniti: 0, letti: ccEv.length,
+        cantelmo: ctCal.letto ? { letti: ctEv.length } : { errore: ctCal.errore } };
+      var ccByKey = {}, ctByKey = {};
+      ccEv.forEach(function (x) { ccByKey[x.key] = x.f; });
+      ctEv.forEach(function (x) { ctByKey[x.key] = x.f; });
 
-      events.forEach(function (ev) {
-        var key = keyOf(ev);
-        if (seen[key]) return;
-        seen[key] = true;
-        var f = fieldsOf(ev, calColor);
-        var row = byKey[key];
-        if (!row) {
-          f.id = Util.newId('ev');
-          f.origine = 'calendar';
-          f.cal_key = key;
-          f.stato = 'attivo';
-          f.note = '';
-          f.creato_il = stamp; f.creato_da = 'calendar';
-          f.aggiornato_il = stamp; f.aggiornato_da = 'calendar';
-          f.versione = '1';
-          f.sync_il = stamp;
-          var nuovo = Db.insert('eventi', f);
-          Giorni.riallinea(nuovo, 'calendar');
-          res.creati++;
+      var righe = Db.all('eventi').filter(function (r) { return r.origine === 'calendar'; });
+      var perCc = {}, perCt = {};
+      righe.forEach(function (r) { if (r.cal_key) perCc[r.cal_key] = r; if (r.cal_key_cantelmo) perCt[r.cal_key_cantelmo] = r; });
+
+      // titolo con cui confrontare una riga: quello che dice adesso il suo calendario
+      function titoloDi(r, lato) {
+        var f = lato === 'cc' ? ccByKey[r.cal_key] : ctByKey[r.cal_key_cantelmo];
+        return f ? f.titolo : r.titolo;
+      }
+      /** Righe dell'altro calendario, non ancora unite, nello stesso giorno, con la loro somiglianza (la più alta prima). */
+      function candidati(f, key, lato, esclusa) {
+        var altro = lato === 'ct' ? 'cc' : 'ct';
+        return righe.filter(function (r) {
+          if (r === esclusa || r.data !== f.data) return false;
+          var haCc = !!r.cal_key, haCt = !!r.cal_key_cantelmo;
+          if (altro === 'cc' ? (!haCc || haCt) : (!haCt || haCc)) return false;
+          if (key && lista_(r.separati).indexOf(key) >= 0) return false;
+          if (esclusa && (lista_(r.separati).indexOf(esclusa.id) >= 0 || lista_(esclusa.separati).indexOf(r.id) >= 0)) return false;
+          return true;
+        }).map(function (r) { return { r: r, s: somiglianza(f.titolo, titoloDi(r, altro)) }; })
+          .filter(function (x) { return x.s >= DUBBIO; })
+          .sort(function (a, b) { return b.s - a.s; });
+      }
+
+      function crea(lato, key, f) {
+        var riga = {
+          id: Util.newId('ev'), origine: 'calendar', cal_key: lato === 'cc' ? key : '', cal_key_cantelmo: lato === 'ct' ? key : '',
+          stato: 'attivo', note: '', creato_il: stamp, creato_da: 'calendar', aggiornato_il: stamp, aggiornato_da: 'calendar',
+          versione: '1', sync_il: stamp, fonti: lato === 'cc' ? 'coolclub' : 'cantelmo', doppione: '', separati: '', orari_nota: ''
+        };
+        var u = unisci(lato === 'cc' ? f : null, lato === 'ct' ? f : null);
+        Object.keys(u).forEach(function (k) { riga[k] = u[k]; });
+        var nuovo = Db.insert('eventi', riga);
+        righe.push(nuovo);
+        if (lato === 'cc') perCc[key] = nuovo; else perCt[key] = nuovo;
+        res.creati++;
+        return nuovo;
+      }
+
+      /** Evento visto per la prima volta: si aggancia all'evento dell'altro calendario se l'abbinamento è sicuro e unico. */
+      function primaVolta(lato, key, f) {
+        var c = candidati(f, key, lato, null);
+        var sicuri = c.filter(function (x) { return x.s >= SICURO; });
+        if (sicuri.length === 1 && (c.length === 1 || c[1].s < SICURO)) {
+          var r = sicuri[0].r;
+          var patch = lato === 'cc' ? { cal_key: key } : { cal_key_cantelmo: key };
+          patch.doppione = '';
+          var agg = Db.update('eventi', 'id', r.id, patch, null, true);
+          righe[righe.indexOf(r)] = agg;
+          if (lato === 'cc') perCc[key] = agg; else perCt[key] = agg;
+          Storico.log('calendar', agg.id, 'evento', 'unito', agg.id, '', lato === 'ct' ? 'Cantelmo PRODUZIONE: ' + f.titolo : 'CoolClub PRODUZIONE: ' + f.titolo);
+          res.uniti++;
           return;
         }
+        crea(lato, key, f);   // il possibile doppione si calcola qui sotto, per tutte le righe
+      }
+
+      ccEv.forEach(function (x) { if (!perCc[x.key]) primaVolta('cc', x.key, x.f); });
+      ctEv.forEach(function (x) { if (!perCt[x.key]) primaVolta('ct', x.key, x.f); });
+
+      // aggiornamento di ogni evento del Calendar
+      righe.slice().forEach(function (row) {
+        var cc = row.cal_key ? ccByKey[row.cal_key] : null;
+        var ct = row.cal_key_cantelmo ? ctByKey[row.cal_key_cantelmo] : null;
+        var ctIgnoto = !!row.cal_key_cantelmo && !ctCal.letto;          // Cantelmo non letto: i suoi dati restano come sono
+        var presente = !!cc || !!ct || ctIgnoto;
+        if (!presente) {
+          if (row.stato !== 'attivo' || row.data < fromIso || row.data > toIso) return;   // fuori finestra: resta com'è
+          Db.update('eventi', 'id', row.id, { stato: 'annullato', aggiornato_il: stamp, aggiornato_da: 'calendar', sync_il: stamp });
+          Storico.log('calendar', row.id, 'evento', 'annullato', row.id, 'attivo', 'annullato');
+          res.annullati++;
+          return;
+        }
+        if (ctIgnoto) return;
+        var f = unisci(cc, ct);
         var patch = Events.patchSync(row, f);   // i dati corretti a mano in CTRL non si toccano
-        var rigaFinale = row;
+        var fonti = (cc ? 'coolclub' : '') + (cc && ct ? '+' : '') + (ct ? 'cantelmo' : '');
+        if ((row.fonti || '') !== fonti) {
+          if (row.fonti) Storico.log('calendar', row.id, 'evento', 'fonti', row.id, row.fonti, fonti);
+          patch.fonti = fonti;
+        }
+        if ((row.orari_nota || '') !== f.orari_nota) patch.orari_nota = f.orari_nota;
         var reactivate = row.stato === 'annullato';
         if (reactivate) patch.stato = 'attivo';
+        var rigaFinale = row;
         if (Object.keys(patch).length) {
           var before = JSON.parse(JSON.stringify(row));
           patch.aggiornato_il = stamp; patch.aggiornato_da = 'calendar'; patch.sync_il = stamp;
-          var after = Db.update('eventi', 'id', row.id, patch);
-          rigaFinale = after;
-          var d = Storico.diff(before, after, Events.CAL_FIELDS.concat(['stato']));
-          if (d.changed) Storico.log('calendar', row.id, 'evento', reactivate ? 'riattivato' : 'sync', row.id, d.prima, d.dopo);
-          if (reactivate) res.riattivati++; else res.aggiornati++;
+          rigaFinale = Db.update('eventi', 'id', row.id, patch);
+          righe[righe.indexOf(row)] = rigaFinale;
+          var d = Storico.diff(before, rigaFinale, Events.CAL_FIELDS.concat(['stato']));
+          if (d.changed) {
+            Storico.log('calendar', row.id, 'evento', reactivate ? 'riattivato' : 'sync', row.id, d.prima, d.dopo);
+            if (reactivate) res.riattivati++; else res.aggiornati++;
+          }
         }
-        // giornate e turni seguono le date del Calendar (gli orari corretti a mano restano, con la segnalazione)
+        // giornate e turni seguono date e orari (gli orari corretti a mano restano, con la segnalazione)
         if (Giorni.riallinea(rigaFinale, 'calendar')) res.giornate = (res.giornate || 0) + 1;
         Turni.riallinea(rigaFinale, 'calendar');
       });
 
-      Object.keys(byKey).forEach(function (key) {
-        var row = byKey[key];
-        if (seen[key] || row.stato !== 'attivo') return;
-        // Solo eventi che cadono nella finestra letta: quelli più vecchi restano come sono.
-        if (row.data < fromIso || row.data > toIso) return;
-        Db.update('eventi', 'id', row.id, { stato: 'annullato', aggiornato_il: stamp, aggiornato_da: 'calendar', sync_il: stamp });
-        Storico.log('calendar', row.id, 'evento', 'annullato', row.id, 'attivo', 'annullato');
-        res.annullati++;
+      // possibili doppioni: eventi arrivati da un solo calendario che somigliano a uno dell'altro nello stesso giorno
+      var dubbi = 0;
+      righe.forEach(function (row) {
+        var unico = !!row.cal_key !== !!row.cal_key_cantelmo;
+        var dop = '';
+        if (unico && row.stato === 'attivo' && row.cal_key_cantelmo) {
+          var c = candidati({ data: row.data, titolo: titoloDi(row, 'ct') }, row.cal_key_cantelmo, 'ct', row)
+            .filter(function (x) { return x.r.stato !== 'archiviato'; });
+          if (c.length) dop = c[0].r.id;
+        }
+        if (dop) dubbi++;
+        if ((row.doppione || '') !== dop) Db.update('eventi', 'id', row.id, { doppione: dop }, null, true);
       });
+      if (dubbi) res.doppioni = dubbi;
 
       // le descrizioni cambiate possono nominare persone dello staff: nascono (o decadono) le proposte
       var prop = Staff.ricalcolaSicuro_();
@@ -131,5 +310,5 @@ var CalendarSync = (function () {
     });
   }
 
-  return { run: run, EVENT_COLORS: EVENT_COLORS };
+  return { run: run, EVENT_COLORS: EVENT_COLORS, somiglianza: somiglianza, oraScritta: oraScritta, SEPARATORE_CC: SEPARATORE_CC, LUOGO_CANTELMO: LUOGO_CANTELMO };
 })();

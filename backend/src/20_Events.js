@@ -64,7 +64,14 @@ var Events = (function () {
       staff: st.staff(e.id), mio: st.mio(e.id), accesso: accesso, da_confermare: st.daConfermare(e.id)
     };
     v.giorni = gi.di(e);
+    // da quali calendari arriva (coolclub, cantelmo, coolclub+cantelmo); per gli eventi di prima della 0.15 solo CoolClub
+    v.fonti = e.origine === 'calendar' ? (e.fonti || (e.cal_key ? 'coolclub' : '')) : '';
     if (user && Users.can(user, 'admin') && e.origine === 'calendar') {
+      v.orari_nota = e.orari_nota || '';
+      if (e.doppione) {
+        var o = Db.find('eventi', 'id', e.doppione);
+        if (o && o.stato !== 'archiviato') v.doppione = { id: o.id, titolo: o.titolo, data: o.data };
+      }
       var mod = json_(e.modificati), diff = json_(e.cal_diff), corr = {};
       Object.keys(mod).forEach(function (k) { corr[k] = { calendario: mod[k], nuovo: Object.prototype.hasOwnProperty.call(diff, k) ? diff[k] : null }; });
       v.correzioni = corr;
@@ -251,6 +258,76 @@ var Events = (function () {
     });
   }
 
+  /* ── due calendari: unire, separare, "sono eventi diversi" (solo Owner) ─────────────────────────── */
+  function lista_(txt) { try { var a = txt ? JSON.parse(txt) : []; return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } }
+  function aggiungi_(txt, v) { var a = lista_(txt); if (a.indexOf(v) < 0) a.push(v); return JSON.stringify(a); }
+  /** Un evento ha già lavoro dentro (documenti, file, staff, turni, note)? */
+  function haContenuti_(e) {
+    if (e.progetto_id || e.note) return true;
+    if (Db.all('allegati').some(function (a) { return a.evento_id === e.id && !Util.bool(a.nel_cestino); })) return true;
+    if (Db.all('assegnazioni').some(function (a) { return a.evento_id === e.id && a.stato === 'confermata'; })) return true;
+    return Db.all('turni').some(function (t) { return t.evento_id === e.id && !Util.bool(t.eliminato); });
+  }
+
+  /**
+   * Unisce due eventi che sono lo stesso nei due calendari (uno solo da CoolClub, l'altro solo da Cantelmo).
+   * Resta quello con documenti, file o staff (o, se nessuno ne ha, quello di CoolClub); l'altro si archivia.
+   */
+  function unisciCalendari(user, p) {
+    Users.require(user, 'creareEventi');
+    p = p || {};
+    var tenuto = Db.withLock(function () {
+      var a = Db.find('eventi', 'id', p.id), b = Db.find('eventi', 'id', p.con);
+      if (!a || !b) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
+      if (a.id === b.id || a.origine !== 'calendar' || b.origine !== 'calendar') throw new CtrlError('INVALID', 'Si uniscono solo due eventi diversi arrivati dal Calendar');
+      var cc = a.cal_key && !a.cal_key_cantelmo ? a : b.cal_key && !b.cal_key_cantelmo ? b : null;
+      var ct = a.cal_key_cantelmo && !a.cal_key ? a : b.cal_key_cantelmo && !b.cal_key ? b : null;
+      if (!cc || !ct || cc === ct) throw new CtrlError('INVALID', 'Si unisce un evento di CoolClub PRODUZIONE con uno di Cantelmo PRODUZIONE');
+      var pieno = { cc: haContenuti_(cc), ct: haContenuti_(ct) };
+      if (pieno.cc && pieno.ct) throw new CtrlError('INVALID', 'Tutti e due gli eventi hanno già documenti, file, staff o note: archiviane uno a mano.');
+      var tieni = pieno.ct ? ct : cc, togli = tieni === cc ? ct : cc;
+      var stamp = Util.nowIso();
+      Db.update('eventi', 'id', tieni.id, tieni === cc ? { cal_key_cantelmo: ct.cal_key_cantelmo, doppione: '' } : { cal_key: cc.cal_key, doppione: '' });
+      Db.update('eventi', 'id', togli.id, { cal_key: '', cal_key_cantelmo: '', doppione: '', stato: 'archiviato', aggiornato_il: stamp, aggiornato_da: user.email });
+      Storico.log(user.email, tieni.id, 'evento', 'unito', tieni.id, '', togli.titolo + ' (' + togli.id + ')');
+      Storico.log(user.email, togli.id, 'evento', 'archiviato_unito', togli.id, 'attivo', tieni.id);
+      return tieni.id;
+    });
+    CalendarSync.run(user.email);   // i dati dei due calendari si uniscono subito
+    return get(user, { id: tenuto });
+  }
+
+  /** Separa un evento unito: torna solo di CoolClub e quello di Cantelmo diventa un evento a sé (e non si riunisce da solo). */
+  function separaCalendari(user, p) {
+    Users.require(user, 'creareEventi');
+    p = p || {};
+    Db.withLock(function () {
+      var e = Db.find('eventi', 'id', p.id);
+      if (!e) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
+      if (!e.cal_key || !e.cal_key_cantelmo) throw new CtrlError('INVALID', 'L\'evento non arriva da tutti e due i calendari');
+      Db.update('eventi', 'id', e.id, { cal_key_cantelmo: '', separati: aggiungi_(e.separati, e.cal_key_cantelmo), fonti: 'coolclub', orari_nota: '' });
+      Storico.log(user.email, e.id, 'evento', 'separato', e.id, 'coolclub+cantelmo', 'coolclub');
+    });
+    CalendarSync.run(user.email);
+    return get(user, { id: p.id });
+  }
+
+  /** "Sono eventi diversi": il possibile doppione non si segnala più. */
+  function diversi(user, p) {
+    Users.require(user, 'creareEventi');
+    p = p || {};
+    return Db.withLock(function () {
+      var e = Db.find('eventi', 'id', p.id);
+      if (!e) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
+      if (!e.doppione) return get(user, { id: e.id });
+      var o = Db.find('eventi', 'id', e.doppione);
+      Db.update('eventi', 'id', e.id, { doppione: '', separati: aggiungi_(e.separati, e.doppione) }, null, true);
+      if (o) Db.update('eventi', 'id', o.id, { separati: aggiungi_(o.separati, e.id) }, null, true);
+      Storico.log(user.email, e.id, 'evento', 'non_doppione', e.id, '', e.doppione);
+      return get(user, { id: e.id });
+    });
+  }
+
   function setStato(user, p) {
     Users.require(user, 'cestinare');
     var stato = String(p && p.stato || '');
@@ -265,5 +342,6 @@ var Events = (function () {
     });
   }
 
-  return { list: list, get: get, create: create, update: update, calendario: calendario, patchSync: patchSync, setStato: setStato, CAL_FIELDS: CAL_FIELDS, COLORE_DEFAULT: COLORE_DEFAULT };
+  return { list: list, get: get, create: create, update: update, calendario: calendario, patchSync: patchSync,
+    unisciCalendari: unisciCalendari, separaCalendari: separaCalendari, diversi: diversi, setStato: setStato, CAL_FIELDS: CAL_FIELDS, COLORE_DEFAULT: COLORE_DEFAULT };
 })();

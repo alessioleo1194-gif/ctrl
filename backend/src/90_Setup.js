@@ -13,7 +13,8 @@ var ENVIRONMENTS = {
     EVENTI_ID: '1tm4vwnFy7DuOI7WKOhBwO-5V8e58njld',
     FESTIVAL_ID: '10DavyTdm5PDRGJoFzHgJqJjNydEw_DQM',
     BACKUP_ID: '1Dpcp7dkr_KGV6t_yYPNxJAkjjLt7-l1H',
-    CALENDAR_ID: 's0qardtva2jj8r09ihdl0gh1qc@group.calendar.google.com'
+    CALENDAR_ID: 's0qardtva2jj8r09ihdl0gh1qc@group.calendar.google.com',                                        // CoolClub PRODUZIONE (sola lettura)
+    CALENDAR_ID_CANTELMO: '8af8e3910c097743e5f061ea800fb4df4914de1ac7365c6c5fe892fb39d3c0df@group.calendar.google.com'   // Cantelmo PRODUZIONE (sola lettura)
   },
   test: {
     ENV: 'test',
@@ -21,8 +22,9 @@ var ENVIRONMENTS = {
     EVENTI_ID: '17x8B43it-ZGY9XAk5J2RswHak-UGL_aI',
     FESTIVAL_ID: '1qFvBZKd8V2Wv6VISeC_KmHnx6U9Hfqc0',
     BACKUP_ID: '1spPomhPXAVE41odgK1aAkCi56fNDZmCm',
-    // Il test legge lo stesso calendario (sola lettura): i dati scritti restano nel database di test.
-    CALENDAR_ID: 's0qardtva2jj8r09ihdl0gh1qc@group.calendar.google.com'
+    // Il test legge gli stessi calendari (sola lettura): i dati scritti restano nel database di test.
+    CALENDAR_ID: 's0qardtva2jj8r09ihdl0gh1qc@group.calendar.google.com',
+    CALENDAR_ID_CANTELMO: '8af8e3910c097743e5f061ea800fb4df4914de1ac7365c6c5fe892fb39d3c0df@group.calendar.google.com'
   }
 };
 

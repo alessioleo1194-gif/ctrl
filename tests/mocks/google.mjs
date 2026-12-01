@@ -102,10 +102,12 @@ export class CalEvent {
   getColor() { return this.o.color || ''; }
 }
 
-export function createGoogle({ adminEmail = 'admin@example.com', calendarEvents = [] } = {}) {
+export function createGoogle({ adminEmail = 'admin@example.com', calendarEvents = [], cantelmoEvents = [] } = {}) {
   const state = {
     props: {}, cache: new Map(), mails: [], triggers: [], spreadsheets: new Map(), now: () => Date.now(),
     calendar: { id: 'cal@group.calendar.google.com', color: '#9fc6e7', events: calendarEvents },
+    // secondo calendario (Cantelmo PRODUZIONE): irraggiungibile = getCalendarById null; errore = getEvents lancia
+    cantelmo: { color: '#b39ddb', events: cantelmoEvents, irraggiungibile: false, errore: '' },
     drive: { files: new Map(), folders: new Map() }, driveFail: false, adminEmail, logs: []
   };
   const getSS = id => { if (!state.spreadsheets.has(id)) state.spreadsheets.set(id, new Spreadsheet(id)); return state.spreadsheets.get(id); };
@@ -140,16 +142,25 @@ export function createGoogle({ adminEmail = 'admin@example.com', calendarEvents 
       createTextOutput: (t) => ({ text: t, setMimeType() { return this; }, getContent() { return t; } })
     },
     Session: { getEffectiveUser: () => ({ getEmail: () => state.adminEmail }) },
-    CalendarApp: { getCalendarById: (id) => id === state.props.CALENDAR_ID ? {
-      getColor: () => state.calendar.color,
-      getEvents: (from, to) => state.calendar.events
-        .filter(e => {
-          const s = e.allDay ? new Date(e.start + 'T00:00:00Z') : new Date(e.start);
-          const en = e.allDay ? new Date(e.end + 'T00:00:00Z') : new Date(e.end);
-          return en > from && s < to;
-        })
-        .map(e => new CalEvent(e))
-    } : null },
+    // Solo lettura: gli oggetti calendario non hanno metodi per scrivere, quindi un tentativo di scrittura fallirebbe.
+    CalendarApp: { getCalendarById: (id) => {
+      const leggi = (cal) => ({
+        getColor: () => cal.color,
+        getEvents: (from, to) => {
+          if (cal.errore) throw new Error(cal.errore);
+          return cal.events
+            .filter(e => {
+              const s = e.allDay ? new Date(e.start + 'T00:00:00Z') : new Date(e.start);
+              const en = e.allDay ? new Date(e.end + 'T00:00:00Z') : new Date(e.end);
+              return en > from && s < to;
+            })
+            .map(e => new CalEvent(e));
+        }
+      });
+      if (id && id === state.props.CALENDAR_ID) return leggi(state.calendar);
+      if (id && id === state.props.CALENDAR_ID_CANTELMO && !state.cantelmo.irraggiungibile) return leggi(state.cantelmo);
+      return null;
+    } },
     ScriptApp: {
       WeekDay: { MONDAY: 'MONDAY' },
       getProjectTriggers: () => state.triggers.map(t => ({ getHandlerFunction: () => t.fn, _t: t })),
