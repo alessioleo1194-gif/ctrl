@@ -13,7 +13,9 @@
  * - Orari Cantelmo = Load-in / Load-out: Load-in = "load in" (o "conv. tecnico") nella descrizione, altrimenti l'inizio;
  *   Load-out = la fine dell'evento, o "fine" nella descrizione per gli eventi "tutto il giorno". Se l'inizio dell'evento e il
  *   "load in" scritto non coincidono si segnala all'Owner (orari_nota).
- * - I dati corretti a mano in CTRL vincono su entrambi i calendari (Events.patchSync).
+ * - I dati corretti a mano in CTRL vincono su entrambi i calendari (Events.patchSync). Eccezione: quando un evento già in CTRL
+ *   si unisce per la prima volta a Cantelmo PRODUZIONE, le correzioni fatte prima (dati dell'evento e orari delle giornate)
+ *   lasciano il posto ai dati di Cantelmo; quelle fatte dopo l'unione restano.
  * - Un evento diventa "annullato" solo se sparisce da tutti i calendari da cui arrivava; se Cantelmo non si riesce a leggere,
  *   i suoi eventi restano come sono e l'errore va nello stato della sincronizzazione.
  * - Eventi manuali non vengono mai toccati.
@@ -184,6 +186,7 @@ var CalendarSync = (function () {
       ctEv.forEach(function (x) { ctByKey[x.key] = x.f; });
 
       var righe = Db.all('eventi').filter(function (r) { return r.origine === 'calendar'; });
+      var appenaUnitiCt = {};   // eventi appena uniti a Cantelmo: le vecchie correzioni a mano lasciano il posto ai suoi dati
       var perCc = {}, perCt = {};
       righe.forEach(function (r) { if (r.cal_key) perCc[r.cal_key] = r; if (r.cal_key_cantelmo) perCt[r.cal_key_cantelmo] = r; });
 
@@ -230,6 +233,8 @@ var CalendarSync = (function () {
           var r = sicuri[0].r;
           var patch = lato === 'cc' ? { cal_key: key } : { cal_key_cantelmo: key };
           patch.doppione = '';
+          // Cantelmo è la fonte più precisa: quando si aggiunge a un evento CoolClub, le correzioni fatte a mano prima non valgono più
+          if (lato === 'ct') { patch.modificati = ''; patch.cal_diff = ''; appenaUnitiCt[r.id] = true; }
           var agg = Db.update('eventi', 'id', r.id, patch, null, true);
           righe[righe.indexOf(r)] = agg;
           if (lato === 'cc') perCc[key] = agg; else perCt[key] = agg;
@@ -281,6 +286,7 @@ var CalendarSync = (function () {
         }
         // giornate e turni seguono date e orari (gli orari corretti a mano restano, con la segnalazione)
         if (Giorni.riallinea(rigaFinale, 'calendar')) res.giornate = (res.giornate || 0) + 1;
+        if (appenaUnitiCt[row.id]) Giorni.usaCalendarioTutte(row.id, 'calendar');
         Turni.riallinea(rigaFinale, 'calendar');
       });
 

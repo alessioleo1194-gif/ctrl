@@ -334,7 +334,23 @@ var Giorni = (function () {
     });
   }
 
+  /**
+   * Gli orari delle giornate tornano quelli del Calendar, togliendo le correzioni a mano (usato quando un evento si unisce
+   * per la prima volta a Cantelmo PRODUZIONE, che è la fonte più precisa). Da chiamare dentro Db.withLock, dopo riallinea.
+   */
+  function usaCalendarioTutte(eventoId, autore) {
+    var stamp = Util.nowIso(), n = 0;
+    righeEvento(eventoId).forEach(function (r) {
+      if (!attivo(r) || r.origine !== 'calendario' || r.origine_orario !== 'manuale') return;
+      Db.update('giorni', 'id', r.id, { ora_inizio: r.cal_inizio, ora_fine: r.cal_fine, origine_orario: 'calendario', cal_base: '', aggiornato_il: stamp, aggiornato_da: autore });
+      Storico.log(autore, eventoId, 'giornata', 'orario_calendario', r.id, { giorno: r.data, ora_inizio: r.ora_inizio, ora_fine: r.ora_fine }, { ora_inizio: r.cal_inizio, ora_fine: r.cal_fine });
+      n++;
+    });
+    return n;
+  }
+
   return {
+    usaCalendarioTutte: usaCalendarioTutte,
     calGiorni: calGiorni, intervallo: intervallo, dopoMezzanotte: dopoMezzanotte, riallinea: riallinea, attive: attive,
     perLista: perLista, salva: salva, calendario: calendario, aggiungi: aggiungi, rimuovi: rimuovi, differenza: differenza,
     righeEvento: righeEvento, MAX_GIORNI: MAX_GIORNI

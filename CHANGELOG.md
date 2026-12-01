@@ -1,5 +1,14 @@
 # Registro delle modifiche
 
+## 0.15.1 · Cantelmo PRODUZIONE sostituisce le correzioni fatte prima dell'unione
+
+- Quando un evento già in CTRL si unisce per la prima volta a un evento di Cantelmo PRODUZIONE (da solo o con «Unisci»), le correzioni a mano
+  fatte prima (dati dell'evento e orari delle giornate) lasciano il posto ai dati di Cantelmo; nello Storico resta l'orario di prima.
+  Le correzioni fatte dopo l'unione restano tue come sempre. Decisione di Alessio del 01/12.
+- Dati del 01/12 sistemati a mano su richiesta: orari di Cantelmo su Festa Adisu, Carmine Del Grosso, Cecilia Forastieri, SEMAR, Angelo Amaro;
+  Intima e Poetry Slam di nuovo attivi.
+- Solo server (nessuna modifica all'app). Test aggiornati in `due-calendari.test.mjs`.
+
 ## 0.15.0 · Due calendari: CoolClub PRODUZIONE + Cantelmo PRODUZIONE
 
 - CTRL legge anche il calendario **Cantelmo PRODUZIONE**, sempre e solo in lettura, ogni ora insieme a CoolClub PRODUZIONE.

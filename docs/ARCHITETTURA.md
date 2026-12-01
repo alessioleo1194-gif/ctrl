@@ -77,7 +77,8 @@ descrizione da Cantelmo; luogo e colore da CoolClub (luogo predefinito "Officine
 riga "— Da CoolClub PRODUZIONE —" e la descrizione CoolClub (nomi dello staff per le proposte). Orari Cantelmo = Load-in / Load-out:
 "load in" o "conv. tecnico" scritti nella descrizione, altrimenti l'inizio; la fine dell'evento o, se è tutto il giorno, "fine"
 nella descrizione; differenza tra inizio e load in in `orari_nota`. Annullato solo se sparisce da tutti i suoi calendari; se Cantelmo
-non si legge, i suoi eventi restano come sono e l'errore va in `sync_esito.cantelmo`. Le correzioni a mano vincono come prima.
+non si legge, i suoi eventi restano come sono e l'errore va in `sync_esito.cantelmo`. Le correzioni a mano vincono come prima,
+tranne quelle fatte prima che l'evento si unisse a Cantelmo: all'unione (`appenaUnitiCt`, `Giorni.usaCalendarioTutte`) lasciano il posto ai dati di Cantelmo (0.15.1).
 Lettura degli allegati in CTRL (`views/lettore.js`): PDF disegnati con pdf.js 4.10.38 (build legacy in `app/vendor`, caricato
 alla prima lettura) e foto; Word ed Excel si scaricano soltanto.
 Nel Plan la colonna Section vale per tutte le righe sotto finché non ne scrivi un'altra (si parte da Pre Show);

@@ -276,6 +276,7 @@ var Events = (function () {
   function unisciCalendari(user, p) {
     Users.require(user, 'creareEventi');
     p = p || {};
+    var cantelmoAggiunto = false;   // l'evento che resta è quello di CoolClub: Cantelmo vi si aggiunge e le sue correzioni di prima cadono
     var tenuto = Db.withLock(function () {
       var a = Db.find('eventi', 'id', p.id), b = Db.find('eventi', 'id', p.con);
       if (!a || !b) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
@@ -286,14 +287,17 @@ var Events = (function () {
       var pieno = { cc: haContenuti_(cc), ct: haContenuti_(ct) };
       if (pieno.cc && pieno.ct) throw new CtrlError('INVALID', 'Tutti e due gli eventi hanno già documenti, file, staff o note: archiviane uno a mano.');
       var tieni = pieno.ct ? ct : cc, togli = tieni === cc ? ct : cc;
+      cantelmoAggiunto = tieni === cc;
       var stamp = Util.nowIso();
-      Db.update('eventi', 'id', tieni.id, tieni === cc ? { cal_key_cantelmo: ct.cal_key_cantelmo, doppione: '' } : { cal_key: cc.cal_key, doppione: '' });
+      // unendosi a Cantelmo (fonte più precisa) le correzioni a mano fatte prima lasciano il posto ai suoi dati
+      Db.update('eventi', 'id', tieni.id, tieni === cc ? { cal_key_cantelmo: ct.cal_key_cantelmo, doppione: '', modificati: '', cal_diff: '' } : { cal_key: cc.cal_key, doppione: '' });
       Db.update('eventi', 'id', togli.id, { cal_key: '', cal_key_cantelmo: '', doppione: '', stato: 'archiviato', aggiornato_il: stamp, aggiornato_da: user.email });
       Storico.log(user.email, tieni.id, 'evento', 'unito', tieni.id, '', togli.titolo + ' (' + togli.id + ')');
       Storico.log(user.email, togli.id, 'evento', 'archiviato_unito', togli.id, 'attivo', tieni.id);
       return tieni.id;
     });
     CalendarSync.run(user.email);   // i dati dei due calendari si uniscono subito
+    if (cantelmoAggiunto) Db.withLock(function () { Giorni.usaCalendarioTutte(tenuto, user.email); Turni.riallinea(Db.find('eventi', 'id', tenuto), user.email); });
     return get(user, { id: tenuto });
   }
 

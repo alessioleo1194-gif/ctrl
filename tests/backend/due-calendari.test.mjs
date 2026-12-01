@@ -147,21 +147,54 @@ test('unione: un evento per coppia, dati da Cantelmo (titolo con "Cantelmo: "), 
   assert.deepEqual([r2.creati, r2.aggiornati, r2.uniti, r2.annullati], [0, 0, 0, 0]);
 });
 
-test('unione di un evento già lavorato: resta lo stesso evento (id, note, documenti); la correzione a mano vince', () => {
+test('unione di un evento già lavorato: resta lo stesso evento (id, note, documenti); Cantelmo sostituisce le correzioni fatte prima, quelle dopo restano', () => {
   const env = bootDue({ conCantelmo: false });
   sync(env);
   const prima = uno(env, 'Cantelmo: Festa ADISU');
   const corr = ok(call(env.ctx, 'eventi.update', { id: prima.id, versione: prima.versione, luogo: 'Sala Grande, Officine Cantelmo' }, env.token));
   ok(call(env.ctx, 'eventi.update', { id: prima.id, versione: corr.versione, note: 'Carico dal retro' }, env.token));
   const prod = ok(call(env.ctx, 'produzione.assicura', { evento_id: prima.id }, env.token));
+  // orario della giornata corretto a mano prima che arrivasse Cantelmo
+  const g0 = dettaglio(env, prima.id).giorni[0];
+  ok(call(env.ctx, 'giorni.salva', { id: g0.id, versione: g0.versione, ora_inizio: '19:00', ora_fine: '23:30' }, env.token));
+  assert.equal(dettaglio(env, prima.id).giorni[0].origine_orario, 'manuale');
+
   cantelmo(env, ct());
   sync(env);
   const dopo = uno(env, 'Cantelmo: Festa Adisu');
   assert.equal(dopo.id, prima.id);
-  assert.equal(dopo.luogo, 'Sala Grande, Officine Cantelmo', 'la correzione a mano resta');
   const d = dettaglio(env, dopo.id);
-  assert.equal(d.note, 'Carico dal retro');
+  assert.equal(d.luogo, 'Officine Cantelmo, Lecce', 'la correzione fatta prima lascia il posto ai dati dei calendari');
+  assert.deepEqual(d.correzioni, {});
+  assert.deepEqual([d.giorni[0].ora_inizio, d.giorni[0].ora_fine, d.giorni[0].origine_orario], ['18:00', '00:00', 'calendario']);
+  assert.ok(rows(env, 'storico').some(x => x.evento_id === prima.id && x.azione === 'orario_calendario' && x.email === 'calendar'));
+  assert.equal(d.note, 'Carico dal retro', 'note, documenti e staff restano');
   assert.equal(d.produzione_id, prod.id);
+
+  // correzioni fatte DOPO l'unione: restano anche alle sincronizzazioni successive
+  ok(call(env.ctx, 'eventi.update', { id: d.id, versione: d.versione, luogo: 'Sala Grande' }, env.token));
+  const g1 = dettaglio(env, d.id).giorni[0];
+  ok(call(env.ctx, 'giorni.salva', { id: g1.id, versione: g1.versione, ora_inizio: '17:30', ora_fine: '00:00' }, env.token));
+  sync(env);
+  const fine = dettaglio(env, d.id);
+  assert.equal(fine.luogo, 'Sala Grande');
+  assert.equal(fine.giorni[0].ora_inizio, '17:30');
+});
+
+test('Unisci a mano un evento CoolClub già lavorato con uno di Cantelmo: le correzioni fatte prima cadono anche qui', () => {
+  const env = boot([tutto('cc-k1', 'Cantelmo: Karaoke Indie', 4, 5), tutto('cc-k2', 'Cantelmo: Karaoke Indie', 4, 5, { description: 'Seconda sala' })]);
+  sync(env);
+  const [k1] = evTitolo(env, 'Cantelmo: Karaoke Indie');
+  const g = dettaglio(env, k1.id).giorni[0];
+  ok(call(env.ctx, 'giorni.salva', { id: g.id, versione: g.versione, ora_inizio: '21:00', ora_fine: '23:00' }, env.token));
+  const e = dettaglio(env, k1.id);
+  ok(call(env.ctx, 'eventi.update', { id: e.id, versione: e.versione, note: 'tecnico: Luca' }, env.token));
+  cantelmo(env, [tutto('ct-k', 'Karaoke Indie', 4, 5, { description: 'load in: 20:00\nfine: 01:00' })]);
+  sync(env);
+  const doppio = evTitolo(env, 'Cantelmo: Karaoke Indie').find(x => x.fonti === 'cantelmo');
+  const u = ok(call(env.ctx, 'eventi.unisci', { id: doppio.id, con: k1.id }, env.token));
+  assert.equal(u.id, k1.id, 'resta l\'evento CoolClub con le note');
+  assert.deepEqual([u.giorni[0].ora_inizio, u.giorni[0].ora_fine, u.giorni[0].origine_orario], ['20:00', '01:00', 'calendario']);
 });
 
 test('un evento sparisce da un solo calendario: resta attivo con i dati dell\'altro; da tutti e due: annullato', () => {

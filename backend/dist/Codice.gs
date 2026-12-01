@@ -1,5 +1,5 @@
 /**
- * CTRL API · versione 0.15.0
+ * CTRL API · versione 0.15.1
  * FILE GENERATO da scripts/build-backend.mjs a partire da backend/src: non modificarlo a mano.
  * Per aggiornare il server: incolla tutto il contenuto al posto di Codice.gs nell'editor Apps Script,
  * salva, poi Esegui il deployment > Gestisci deployment > modifica > Nuova versione.
@@ -14,7 +14,7 @@
  * impostate una sola volta dalle funzioni setupProduzione() / setupTest()
  * in 90_Setup.js.
  */
-var CTRL_VERSION = '0.15.0';
+var CTRL_VERSION = '0.15.1';
 var CTRL_TZ = 'Europe/Rome';
 
 var Config = (function () {
@@ -1872,6 +1872,7 @@ var Events = (function () {
   function unisciCalendari(user, p) {
     Users.require(user, 'creareEventi');
     p = p || {};
+    var cantelmoAggiunto = false;   // l'evento che resta è quello di CoolClub: Cantelmo vi si aggiunge e le sue correzioni di prima cadono
     var tenuto = Db.withLock(function () {
       var a = Db.find('eventi', 'id', p.id), b = Db.find('eventi', 'id', p.con);
       if (!a || !b) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
@@ -1882,14 +1883,17 @@ var Events = (function () {
       var pieno = { cc: haContenuti_(cc), ct: haContenuti_(ct) };
       if (pieno.cc && pieno.ct) throw new CtrlError('INVALID', 'Tutti e due gli eventi hanno già documenti, file, staff o note: archiviane uno a mano.');
       var tieni = pieno.ct ? ct : cc, togli = tieni === cc ? ct : cc;
+      cantelmoAggiunto = tieni === cc;
       var stamp = Util.nowIso();
-      Db.update('eventi', 'id', tieni.id, tieni === cc ? { cal_key_cantelmo: ct.cal_key_cantelmo, doppione: '' } : { cal_key: cc.cal_key, doppione: '' });
+      // unendosi a Cantelmo (fonte più precisa) le correzioni a mano fatte prima lasciano il posto ai suoi dati
+      Db.update('eventi', 'id', tieni.id, tieni === cc ? { cal_key_cantelmo: ct.cal_key_cantelmo, doppione: '', modificati: '', cal_diff: '' } : { cal_key: cc.cal_key, doppione: '' });
       Db.update('eventi', 'id', togli.id, { cal_key: '', cal_key_cantelmo: '', doppione: '', stato: 'archiviato', aggiornato_il: stamp, aggiornato_da: user.email });
       Storico.log(user.email, tieni.id, 'evento', 'unito', tieni.id, '', togli.titolo + ' (' + togli.id + ')');
       Storico.log(user.email, togli.id, 'evento', 'archiviato_unito', togli.id, 'attivo', tieni.id);
       return tieni.id;
     });
     CalendarSync.run(user.email);   // i dati dei due calendari si uniscono subito
+    if (cantelmoAggiunto) Db.withLock(function () { Giorni.usaCalendarioTutte(tenuto, user.email); Turni.riallinea(Db.find('eventi', 'id', tenuto), user.email); });
     return get(user, { id: tenuto });
   }
 
@@ -1958,7 +1962,9 @@ var Events = (function () {
  * - Orari Cantelmo = Load-in / Load-out: Load-in = "load in" (o "conv. tecnico") nella descrizione, altrimenti l'inizio;
  *   Load-out = la fine dell'evento, o "fine" nella descrizione per gli eventi "tutto il giorno". Se l'inizio dell'evento e il
  *   "load in" scritto non coincidono si segnala all'Owner (orari_nota).
- * - I dati corretti a mano in CTRL vincono su entrambi i calendari (Events.patchSync).
+ * - I dati corretti a mano in CTRL vincono su entrambi i calendari (Events.patchSync). Eccezione: quando un evento già in CTRL
+ *   si unisce per la prima volta a Cantelmo PRODUZIONE, le correzioni fatte prima (dati dell'evento e orari delle giornate)
+ *   lasciano il posto ai dati di Cantelmo; quelle fatte dopo l'unione restano.
  * - Un evento diventa "annullato" solo se sparisce da tutti i calendari da cui arrivava; se Cantelmo non si riesce a leggere,
  *   i suoi eventi restano come sono e l'errore va nello stato della sincronizzazione.
  * - Eventi manuali non vengono mai toccati.
@@ -2129,6 +2135,7 @@ var CalendarSync = (function () {
       ctEv.forEach(function (x) { ctByKey[x.key] = x.f; });
 
       var righe = Db.all('eventi').filter(function (r) { return r.origine === 'calendar'; });
+      var appenaUnitiCt = {};   // eventi appena uniti a Cantelmo: le vecchie correzioni a mano lasciano il posto ai suoi dati
       var perCc = {}, perCt = {};
       righe.forEach(function (r) { if (r.cal_key) perCc[r.cal_key] = r; if (r.cal_key_cantelmo) perCt[r.cal_key_cantelmo] = r; });
 
@@ -2175,6 +2182,8 @@ var CalendarSync = (function () {
           var r = sicuri[0].r;
           var patch = lato === 'cc' ? { cal_key: key } : { cal_key_cantelmo: key };
           patch.doppione = '';
+          // Cantelmo è la fonte più precisa: quando si aggiunge a un evento CoolClub, le correzioni fatte a mano prima non valgono più
+          if (lato === 'ct') { patch.modificati = ''; patch.cal_diff = ''; appenaUnitiCt[r.id] = true; }
           var agg = Db.update('eventi', 'id', r.id, patch, null, true);
           righe[righe.indexOf(r)] = agg;
           if (lato === 'cc') perCc[key] = agg; else perCt[key] = agg;
@@ -2226,6 +2235,7 @@ var CalendarSync = (function () {
         }
         // giornate e turni seguono date e orari (gli orari corretti a mano restano, con la segnalazione)
         if (Giorni.riallinea(rigaFinale, 'calendar')) res.giornate = (res.giornate || 0) + 1;
+        if (appenaUnitiCt[row.id]) Giorni.usaCalendarioTutte(row.id, 'calendar');
         Turni.riallinea(rigaFinale, 'calendar');
       });
 
@@ -3081,7 +3091,23 @@ var Giorni = (function () {
     });
   }
 
+  /**
+   * Gli orari delle giornate tornano quelli del Calendar, togliendo le correzioni a mano (usato quando un evento si unisce
+   * per la prima volta a Cantelmo PRODUZIONE, che è la fonte più precisa). Da chiamare dentro Db.withLock, dopo riallinea.
+   */
+  function usaCalendarioTutte(eventoId, autore) {
+    var stamp = Util.nowIso(), n = 0;
+    righeEvento(eventoId).forEach(function (r) {
+      if (!attivo(r) || r.origine !== 'calendario' || r.origine_orario !== 'manuale') return;
+      Db.update('giorni', 'id', r.id, { ora_inizio: r.cal_inizio, ora_fine: r.cal_fine, origine_orario: 'calendario', cal_base: '', aggiornato_il: stamp, aggiornato_da: autore });
+      Storico.log(autore, eventoId, 'giornata', 'orario_calendario', r.id, { giorno: r.data, ora_inizio: r.ora_inizio, ora_fine: r.ora_fine }, { ora_inizio: r.cal_inizio, ora_fine: r.cal_fine });
+      n++;
+    });
+    return n;
+  }
+
   return {
+    usaCalendarioTutte: usaCalendarioTutte,
     calGiorni: calGiorni, intervallo: intervallo, dopoMezzanotte: dopoMezzanotte, riallinea: riallinea, attive: attive,
     perLista: perLista, salva: salva, calendario: calendario, aggiungi: aggiungi, rimuovi: rimuovi, differenza: differenza,
     righeEvento: righeEvento, MAX_GIORNI: MAX_GIORNI
