@@ -36,6 +36,7 @@ export function openEventForm(ev, onSaved) {
     err,
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'Annulla'), save));
 
+  let confermaDoppione = false;   // dopo l'avviso DOPPIONE, il secondo invio vale come conferma
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(form);
@@ -49,12 +50,20 @@ export function openEventForm(ev, onSaved) {
     try {
       const out = ev
         ? await api('eventi.update', { id: ev.id, versione: ev.versione, ...payload })
-        : await api('eventi.create', payload);
+        : await api('eventi.create', { ...payload, ...(confermaDoppione ? { conferma_doppione: true } : {}) });
       upsertEvent(out);
       dlg.close();
       toast(ev ? (daCal ? 'Correzione salvata' : 'Evento aggiornato') : 'Evento creato');
       if (onSaved) onSaved(out); else navigate('#/e/' + out.id);
     } catch (x) {
+      // c'è già un evento simile lo stesso giorno: si chiede una conferma esplicita prima di crearne un secondo
+      if (x.code === 'DOPPIONE') {
+        const d = x.extra && x.extra.doppione;
+        confermaDoppione = true;
+        err.textContent = 'Esiste già «' + (d ? d.titolo : 'un evento simile') + '» in quella data. Se è davvero un altro evento premi di nuovo «Crea comunque».';
+        save.disabled = false; save.textContent = 'Crea comunque';
+        return;
+      }
       err.textContent = x.code === 'CONFLICT' ? 'Qualcun altro ha modificato l\'evento: chiudi e riapri per vedere la versione aggiornata.' : x.message;
       save.disabled = false; save.textContent = ev ? 'Salva' : 'Crea evento';
     }

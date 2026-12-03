@@ -57,21 +57,40 @@ var Documenti = (function () {
       })
     };
   }
+  /**
+   * Material List. Le sezioni sono le location; in più c'è al massimo UNA sezione speciale "Noleggio" (noleggio: true), sempre in fondo,
+   * con il nome fisso: ogni riga ha anche `fornitore` ("da chi" si noleggia). Documenti senza noleggio restano identici a prima.
+   */
   function pulisciMateriali(d) {
     d = d || {};
-    return {
-      sezioni: lista(d.sezioni, 100).map(function (s, si) {
-        s = s || {};
-        return {
-          id: idv(s.id, si, 's'), nome: t(s.nome, 80),
-          righe: lista(s.righe, 500).map(function (r, i) {
-            r = r || {};
-            // preso: spunta della modalità Ritiro ('1' = già ritirato), salvata col documento ma assente dal PDF
-            return { id: idv(r.id, i, 'm'), voce: t(r.voce, 120), qta: t(r.qta, 12), unita: t(r.unita, 20), note: t(r.note, 300), preso: Util.bool(r.preso) ? '1' : '' };
-          })
-        };
-      })
-    };
+    var trovato = false;
+    var sezioni = lista(d.sezioni, 100).map(function (s, si) {
+      s = s || {};
+      var noleggio = !trovato && (s.noleggio === true || s.noleggio === 'true' || s.noleggio === '1' || s.noleggio === 1);
+      if (noleggio) trovato = true;
+      var out = {
+        id: idv(s.id, si, 's'), nome: noleggio ? NOME_NOLEGGIO : t(s.nome, 80),
+        righe: lista(s.righe, 500).map(function (r, i) {
+          r = r || {};
+          // preso: spunta della modalità Ritiro ('1' = già ritirato), salvata col documento ma assente dal PDF
+          var riga = { id: idv(r.id, i, 'm'), voce: t(r.voce, 120), qta: t(r.qta, 12), unita: t(r.unita, 20), note: t(r.note, 300), preso: Util.bool(r.preso) ? '1' : '' };
+          if (noleggio) riga.fornitore = t(r.fornitore, 80);
+          return riga;
+        })
+      };
+      if (noleggio) out.noleggio = true;
+      return out;
+    });
+    // il noleggio sta sempre in fondo
+    var nol = sezioni.filter(function (s) { return s.noleggio; });
+    return { sezioni: sezioni.filter(function (s) { return !s.noleggio; }).concat(nol) };
+  }
+  var NOME_NOLEGGIO = 'Noleggio';
+  /** Quante voci ha il Noleggio di una Material List (righe con una voce scritta). */
+  function contaNoleggio(d) {
+    var n = 0;
+    ((d && d.sezioni) || []).forEach(function (s) { if (s.noleggio) s.righe.forEach(function (r) { if (r.voce) n++; }); });
+    return n;
   }
   function pulisci(tipo, d) { return tipo === 'plan' ? pulisciPlan(d) : pulisciMateriali(d); }
 
@@ -105,11 +124,32 @@ var Documenti = (function () {
   }
 
   function intestazione(pid) {
-    var eventi = Db.all('eventi').filter(function (e) { return e.progetto_id === pid; })
+    var eventi = Db.all('eventi').filter(function (e) { return e.progetto_id === pid && Events.esiste(e); })
       .sort(function (a, b) { return String(a.data).localeCompare(String(b.data)); });
     return eventi.map(function (e) {
       return { id: e.id, titolo: e.titolo, data: e.data, data_fine: e.data_fine || e.data, ora_inizio: e.ora_inizio, luogo: e.luogo };
     });
+  }
+
+  /** Fornitori già scritti nei Noleggi degli altri documenti (i più recenti per primi, senza ripetizioni). */
+  function fornitori(escludiDoc) {
+    var visti = {}, out = [];
+    Db.all('documenti').filter(function (d) { return d.tipo === 'materiali' && vivo(d) && d.id !== escludiDoc; })
+      .sort(function (a, b) { return String(b.aggiornato_il).localeCompare(String(a.aggiornato_il)); }).slice(0, 40)
+      .forEach(function (doc) {
+        var j = leggi(doc);
+        if (!j) return;
+        j.sezioni.forEach(function (s) {
+          if (!s.noleggio) return;
+          s.righe.forEach(function (r) {
+            var k = (r.fornitore || '').toLowerCase();
+            if (!k || visti[k]) return;
+            visti[k] = true;
+            out.push(r.fornitore);
+          });
+        });
+      });
+    return out.slice(0, 200);
   }
 
   function vista(user, p, tipo, doc, dati) {
@@ -123,7 +163,8 @@ var Documenti = (function () {
       aggiornato_da: doc ? doc.aggiornato_da : '',
       permessi: { modificare: Users.can(user, 'modificare') },
       catalogo_attivita: tipo === 'plan' ? CATALOGO_ATTIVITA.slice() : undefined,
-      suggerimenti: suggerimenti(tipo, doc && doc.id)
+      suggerimenti: suggerimenti(tipo, doc && doc.id),
+      fornitori: tipo === 'materiali' ? fornitori(doc && doc.id) : undefined
     };
   }
 
@@ -149,6 +190,17 @@ var Documenti = (function () {
     return pezzi.length;
   }
 
+  /** Scrive in ogni evento della produzione quante voci ha il Noleggio: l'icona in elenco la legge da lì, senza aprire i documenti. */
+  function aggiornaNoleggio(pid, n) {
+    Db.all('eventi').filter(function (e) { return e.progetto_id === pid && Events.esiste(e) && String(e.noleggio_n || '0') !== String(n); })
+      .forEach(function (e) { Db.update('eventi', 'id', e.id, { noleggio_n: String(n) }, null, true); });
+  }
+  /** Voci di noleggio della Material List di una produzione (0 se non c'è). */
+  function noleggioDi(pid) {
+    var doc = trovaDoc(pid, 'materiali');
+    return doc ? contaNoleggio(leggi(doc)) : 0;
+  }
+
   function salva(user, p) {
     Users.require(user, 'modificare');
     var tipo = tipoValido(p && p.tipo);
@@ -172,6 +224,7 @@ var Documenti = (function () {
       }
       var n = scrivi(doc, testo);
       Db.update('documenti', 'id', doc.id, { versione: nuova, parti: String(n), aggiornato_il: now, aggiornato_da: user.email }, null, true);
+      if (tipo === 'materiali') aggiornaNoleggio(pr.id, contaNoleggio(dati));
       var ev = intestazione(pr.id)[0];
       Storico.log(user.email, ev ? ev.id : '', 'documento', 'salva', doc.id, '', { tipo: tipo, versione: nuova, caratteri: testo.length });
       return { conflitto: false, versione: nuova, aggiornato_il: now, aggiornato_da: user.email, dati: dati };
@@ -199,7 +252,7 @@ var Documenti = (function () {
     try { bytes = Utilities.base64Decode(p.dati); } catch (err) { throw new CtrlError('INVALID', 'PDF non leggibile'); }
     if (bytes.length < 5 || bytes[0] !== 37 || bytes[1] !== 80 || bytes[2] !== 68 || bytes[3] !== 70) throw new CtrlError('INVALID', 'Il file non è un PDF');
     return Db.withLock(function () {
-      var eventi = Db.all('eventi').filter(function (e) { return e.progetto_id === pr.id; });
+      var eventi = Db.all('eventi').filter(function (e) { return e.progetto_id === pr.id && Events.esiste(e); });
       if (!eventi.length) throw new CtrlError('NOT_FOUND', 'Nessun evento collegato alla scheda');
       eventi.forEach(function (e) { Allegati.sostituisciPdf(user, e, conf.sezione, conf.prefisso, nome, bytes); });
       return { eventi: eventi.map(function (e) { return e.id; }), sezione: conf.sezione, nome: nome };
@@ -239,7 +292,7 @@ var Documenti = (function () {
     return out;
   }
 
-  return { TIPI: TIPI, CATALOGO_ATTIVITA: CATALOGO_ATTIVITA, MAX_CARATTERI: MAX_CARATTERI, leggi: leggi, scrivi: scrivi, intestazione: intestazione, tipoValido: tipoValido, orariPlan: orariPlan, get: get, salva: salva, salvaPdf: salvaPdf, pulisci: pulisci, riepilogo: function (pid) {
+  return { TIPI: TIPI, CATALOGO_ATTIVITA: CATALOGO_ATTIVITA, MAX_CARATTERI: MAX_CARATTERI, leggi: leggi, scrivi: scrivi, intestazione: intestazione, tipoValido: tipoValido, orariPlan: orariPlan, get: get, salva: salva, salvaPdf: salvaPdf, pulisci: pulisci, contaNoleggio: contaNoleggio, noleggioDi: noleggioDi, riepilogo: function (pid) {
     var r = {};
     TIPI.forEach(function (tp) { var d = trovaDoc(pid, tp); r[tp] = d ? { versione: d.versione, aggiornato_il: d.aggiornato_il } : null; });
     return r;

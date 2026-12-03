@@ -1,5 +1,23 @@
 # Registro delle modifiche
 
+## 0.16.0 · Pulizia: eliminazioni, doppioni, colori per calendario, nomi in anteprima, Noleggio
+
+- **Eliminare dal Calendar = eliminare dal sito.** Un evento tolto dal Calendar non diventa più «annullato»: sparisce dall'elenco, dalle sovrapposizioni e dal report
+  (stato `eliminato`, riga tenuta nel foglio per non ricrearlo). Se il Calendar arriva vuoto per un errore di lettura, non si toglie nulla e in Impostazioni compare un avviso.
+  Gli eventi «annullati» già presenti (4 al 03/12) sono migrati a `eliminato` da `setupProduzione`.
+- **Mai doppioni.** Controllo in creazione (stesso giorno, titolo simile); la sincronizzazione unisce da sola un solo candidato con somiglianza ≥ 0,4 invece di lasciare «possibili doppioni»;
+  creando a mano un evento simile a uno esistente compare un avviso e si conferma con «Crea comunque». *Limite noto:* due eventi davvero diversi lo stesso giorno con titoli quasi identici possono essere uniti: si risolve con «Separa».
+- **Elimina evento (solo Owner).** Cestino in ogni riga dell'elenco (anche per gli eventi già in anteprima) e «Elimina evento» nel dettaglio, al posto di «Archivia evento»: una sola conferma
+  (primo tocco arma, secondo elimina). Non tocca mai il Google Calendar. L'elenco si rilegge dopo ogni eliminazione.
+- **Sovrapposizioni solo tra eventi visibili sul sito**: archiviati, eliminati e spariti dal Calendar non contano più.
+  *Da sapere:* lo Staff Work Report non include più gli eventi eliminati (le giornate già lavorate di un evento eliminato spariscono dal report).
+- **Nomi in anteprima**: i primi 4 nomi, «+N» solo oltre il quarto.
+- **Colore per calendario**: eventi di Cantelmo PRODUZIONE (anche uniti con CoolClub) in arancione, solo CoolClub PRODUZIONE in rosso; manuali invariati. Barra dell'elenco e testata del dettaglio.
+- **Icona di pericolo** sotto quella del materiale, accesa (rossa) se la Material List ha voci da noleggiare (tooltip «Materiale da noleggiare: N voci»).
+- **Noleggio nella Material List**: compartimento fisso, sempre in fondo, con colonna «Da chi» (suggerimenti dai fornitori già usati). Compare nel PDF (in fondo, «Noleggio»/«Rental» con «Da chi»/«Rent from»),
+  nel Ritiro («Da: …») e nel testo copiato; i modelli non lo includono.
+- Server: `CTRL_VERSION` 0.16.0, schema 12 (`noleggio_n` in eventi), azione `eventi.elimina`, `Events.visibile/esiste/trova`. Apps Script da aggiornare (nuovo codice + `setupProduzione` + nuova versione della distribuzione).
+
 ## 0.15.1 · Cantelmo PRODUZIONE sostituisce le correzioni fatte prima dell'unione
 
 - Quando un evento già in CTRL si unisce per la prima volta a un evento di Cantelmo PRODUZIONE (da solo o con «Unisci»), le correzioni a mano

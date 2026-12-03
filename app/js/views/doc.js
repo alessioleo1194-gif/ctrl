@@ -26,7 +26,7 @@ export function disegnaDocumento(d) {
     });
   } else {
     if (!d.sezioni.length) out.push(h('p', { class: 'doc-vuoto' }, d.T.vuotoM));
-    d.sezioni.forEach(s => { out.push(h('h2', {}, s.nome)); out.push(tab(d.colonne, s.righe.map(r => riga(r, 'qta')), 'mat')); });
+    d.sezioni.forEach(s => { out.push(h('h2', {}, s.nome)); out.push(tab(s.colonne || d.colonne, s.righe.map(r => riga(r, 'qta')), 'mat')); });
   }
   out.push(h('p', { class: 'doc-piede' }, d.aggiornato));
   return h('article', { class: 'doc', 'aria-label': 'Anteprima del documento' }, out);

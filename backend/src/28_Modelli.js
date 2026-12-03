@@ -32,7 +32,8 @@ var Modelli = (function () {
   function forma(tipo, dati) {
     var d = Documenti.pulisci(tipo, dati || {});
     if (tipo === 'materiali') {
-      return { sezioni: d.sezioni.map(function (s) {
+      // il noleggio è dell'evento, non del modello
+      return { sezioni: d.sezioni.filter(function (s) { return !s.noleggio; }).map(function (s) {
         return { id: s.id, nome: s.nome, righe: s.righe.filter(function (r) { return r.voce; })
           .map(function (r) { return { id: r.id, voce: r.voce, qta: r.qta, unita: r.unita, note: r.note, preso: '' }; }) };
       }).filter(function (s) { return s.nome || s.righe.length; }) };

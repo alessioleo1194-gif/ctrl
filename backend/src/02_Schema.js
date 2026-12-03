@@ -6,7 +6,7 @@
  * - ogni cella è testo (formato "@"), così id, date e orari non vengono convertiti;
  * - nessuna riga viene cancellata: si usa stato/eliminato.
  */
-var SCHEMA_VERSION = 11;
+var SCHEMA_VERSION = 12;
 
 var SCHEMA = {
   eventi: ['id', 'origine', 'cal_key', 'titolo', 'data', 'data_fine', 'ora_inizio', 'ora_fine', 'luogo',
@@ -16,7 +16,9 @@ var SCHEMA = {
     'modificati', 'cal_diff',
     // due calendari (CoolClub PRODUZIONE = cal_key, Cantelmo PRODUZIONE = cal_key_cantelmo). fonti: da quali è arrivato all'ultima sync;
     // doppione: id di un evento che forse è lo stesso (lo decide l'Owner); separati: JSON di chiavi/id da non unire; orari_nota: orari diversi nel calendario Cantelmo
-    'cal_key_cantelmo', 'fonti', 'doppione', 'separati', 'orari_nota'],
+    'cal_key_cantelmo', 'fonti', 'doppione', 'separati', 'orari_nota',
+    // quante righe ha il compartimento Noleggio della Material List (scritto da documento.salva; serve all'icona in elenco senza leggere i documenti)
+    'noleggio_n'],
   // programma della produzione (Production Schedule). evento_id resta per compatibilità, non si usa più.
   attivita: ['id', 'evento_id', 'ora_inizio', 'ora_fine', 'attivita', 'responsabile', 'note', 'ordine',
     'eliminato', 'creato_il', 'aggiornato_il', 'aggiornato_da', 'versione', 'progetto_id', 'giornata_id', 'spazio_id', 'tipo'],
@@ -84,7 +86,8 @@ var SCHEMA = {
 var RUOLI = ['OWNER', 'PRODUCTION', 'VIEWER'];
 var RUOLI_ASSEGNABILI = ['PRODUCTION', 'VIEWER'];
 var COLORI_UTENTE = ['blu', 'verde', 'arancio', 'viola', 'rosa', 'turchese', 'giallo', 'rosso'];
-var STATI_EVENTO = ['attivo', 'annullato', 'archiviato'];
+// eliminato: tolto dal sito (dall'Owner o perché sparito dal Calendar); la riga resta come lapide e non si vede in nessuna vista. annullato: solo dati vecchi.
+var STATI_EVENTO = ['attivo', 'annullato', 'archiviato', 'eliminato'];
 
 var LISTE_DEFAULT = {
   aree: ['Audio', 'Luci', 'Video', 'Backline', 'Rigging', 'Venue', 'Altro'],

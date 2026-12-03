@@ -73,8 +73,8 @@ async function scenario(page) {
   add(e1, 'marco@example.com'); add(e2, 'marco@example.com'); add(e3, 'marco@example.com'); add(e3, 'paola@example.com'); add(e4, 'paola@example.com');
   const ann = dati(apiCall(env, t, 'eventi.list', {})).find(e => e.titolo === 'Serata annullata');
   add(ann, 'marco@example.com');
-  env.state.calendar.events = [];
-  dati(apiCall(env, t, 'sync.run', {}));
+  // dato vecchio (prima della 0.16): un evento «annullato» resta nel report segnalato; oggi un evento sparito dal Calendar diventa «eliminato» e non compare più
+  dati(apiCall(env, t, 'eventi.stato', { id: ann.id, stato: 'annullato' }));
   return env;
 }
 

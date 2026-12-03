@@ -15,7 +15,7 @@ var Allegati = (function () {
   }
 
   function evento(id) {
-    var e = Db.find('eventi', 'id', id);
+    var e = Events.trova(id);
     if (!e) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
     return e;
   }

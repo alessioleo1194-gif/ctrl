@@ -3,7 +3,7 @@ import { h, icon, loading, toast } from '../ui.js';
 import { creaSalvataggio } from '../salvataggio.js';
 import { pdfBase64 } from '../pdf.js';
 import { nomeFile } from '../documento-dati.js';
-import { store, inSospeso, documentoArchiviato } from '../app.js';
+import { store, inSospeso, documentoArchiviato, noleggioAggiornato } from '../app.js';
 import { vistaDocumento } from './doc.js';
 import { strumentiModelli } from './modelli.js';
 
@@ -27,10 +27,15 @@ export async function apriFoglio(main, produzioneId, tipo, tipoFoglio) {
   const foglio = tipoFoglio.crea(r, modifica);   // { dati(), corpo(), costruisci(lingua), lingua(), ricarica(dati) }
 
   let pdfSporco = false;
+  let noleggioVisto = foglio.noleggioN ? foglio.noleggioN() : 0;
   const stato = h('span', { class: 'save-ind', 'data-stato': 'ok', role: 'status' }, modifica ? 'Tutto salvato' : 'Sola lettura');
   const saver = modifica ? creaSalvataggio({
     produzioneId, tipo, versione: r.versione, dati: foglio.dati(), prendiDati: () => foglio.dati(),
-    onStato: (s) => { foglio.suStato && foglio.suStato(s); stato.textContent = s.testo + (pdfSporco && s.tipo === 'ok' ? ' · PDF da aggiornare' : ''); stato.dataset.stato = s.tipo; },
+    onStato: (s) => {
+      foglio.suStato && foglio.suStato(s);
+      // salvata la Material List l'icona di pericolo in elenco segue le voci da noleggiare, senza ricaricare
+      if (s.tipo === 'ok' && foglio.noleggioN) { const n = foglio.noleggioN(); if (n !== noleggioVisto) { noleggioVisto = n; noleggioAggiornato(r.eventi.map(x => x.id), n); } }
+      stato.textContent = s.testo + (pdfSporco && s.tipo === 'ok' ? ' · PDF da aggiornare' : ''); stato.dataset.stato = s.tipo; },
     onRemoto: (unito) => { foglio.ricarica(unito); }
   }) : null;
   foglio.aggancia(() => { pdfSporco = true; saver && saver.modificato(); });

@@ -12,6 +12,15 @@ var Events = (function () {
   // dati del Calendar che l'Owner può correggere in CTRL (gli orari si correggono per giornata, il colore non cambia)
   var CORREGGIBILI = ['titolo', 'data', 'data_fine', 'luogo', 'descrizione'];
 
+  /** L'evento esiste ancora sul sito? (un evento "eliminato" resta nel foglio solo come lapide: nessuno lo vede, nessuno lo trova) */
+  function esiste(e) { return !!e && e.stato !== 'eliminato'; }
+  /** L'evento conta per ciò che si guarda sul sito (sovrapposizioni, disponibilità, totali)? Solo se è attivo. */
+  function visibile(e) { return !!e && e.stato === 'attivo'; }
+  function trova_(id) {
+    var e = Db.find('eventi', 'id', String(id || ''));
+    return esiste(e) ? e : null;
+  }
+
   function json_(txt) {
     try { var o = txt ? JSON.parse(txt) : {}; return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (err) { return {}; }
   }
@@ -60,7 +69,9 @@ var Events = (function () {
       colore: e.colore || COLORE_DEFAULT, stato: e.stato, note: accesso ? e.note : '', versione: e.versione,
       aggiornato_il: e.aggiornato_il, aggiornato_da: e.aggiornato_da,
       produzione_id: user && Users.can(user, 'modificare') ? (e.progetto_id || '') : '',   // Plan e Material List solo a chi li può modificare
+      // voci da noleggiare nella Material List: come i documenti, solo a chi può vedere l'evento per intero (stato_doc resta com'è)
       stato_doc: { piano: c.piano > 0, materiale: c.materiale > 0, scheda: c.scheda > 0 },
+      noleggio_n: accesso ? (parseInt(e.noleggio_n, 10) || 0) : 0,
       staff: st.staff(e.id), mio: st.mio(e.id), accesso: accesso, da_confermare: st.daConfermare(e.id)
     };
     v.giorni = gi.di(e);
@@ -69,7 +80,7 @@ var Events = (function () {
     if (user && Users.can(user, 'admin') && e.origine === 'calendar') {
       v.orari_nota = e.orari_nota || '';
       if (e.doppione) {
-        var o = Db.find('eventi', 'id', e.doppione);
+        var o = trova_(e.doppione);
         if (o && o.stato !== 'archiviato') v.doppione = { id: o.id, titolo: o.titolo, data: o.data };
       }
       var mod = json_(e.modificati), diff = json_(e.cal_diff), corr = {};
@@ -87,6 +98,7 @@ var Events = (function () {
     var gi = Giorni.perLista(user, st);
     var includiArchiviati = !!(p && p.archiviati);
     return Db.all('eventi')
+      .filter(function (e) { return e.stato !== 'eliminato' && e.stato !== 'annullato'; })
       .filter(function (e) { return includiArchiviati || e.stato !== 'archiviato'; })
       .filter(function (e) { return st.vede(e); })
       .map(function (e) { return view(e, conteggi, user, st, gi); })
@@ -98,7 +110,7 @@ var Events = (function () {
   }
 
   function get(user, p) {
-    var e = Db.find('eventi', 'id', p && p.id);
+    var e = trova_(p && p.id);
     if (!e) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
     var st = Staff.perLista(user);
     // chi non può vedere l'evento riceve la stessa risposta di un evento che non esiste
@@ -147,6 +159,13 @@ var Events = (function () {
     Users.require(user, 'creareEventi');
     var f = validateFields(p || {}, false);
     if (f.data_fine && f.data_fine < f.data) throw new CtrlError('INVALID', 'La data di fine precede quella di inizio');
+    if (!p.conferma_doppione) {
+      // stesso giorno e titolo simile a un evento che si vede sul sito: prima si chiede conferma, poi si crea
+      var simile = Db.all('eventi').filter(function (o) {
+        return visibile(o) && o.data === f.data && CalendarSync.somiglianza(f.titolo, o.titolo) >= 0.4;
+      })[0];
+      if (simile) throw new CtrlError('DOPPIONE', 'C\'è già un evento simile lo stesso giorno: «' + simile.titolo + '». Crearlo comunque?', { doppione: { id: simile.id, titolo: simile.titolo, data: simile.data } });
+    }
     return Db.withLock(function () {
       var now = Util.nowIso();
       f.id = Util.newId('ev');
@@ -166,7 +185,7 @@ var Events = (function () {
 
   function update(user, p) {
     if (!p || !p.id) throw new CtrlError('INVALID', 'Evento mancante');
-    var e = Db.find('eventi', 'id', p.id);
+    var e = trova_(p.id);
     if (!e) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
     var patch = {};
     var fieldsChanged = Object.keys(p).filter(function (k) { return CAL_FIELDS.indexOf(k) >= 0; });
@@ -207,7 +226,7 @@ var Events = (function () {
     patch.aggiornato_il = Util.nowIso();
     patch.aggiornato_da = user.email;
     return Db.withLock(function () {
-      var before = JSON.parse(JSON.stringify(Db.find('eventi', 'id', p.id)));
+      var before = JSON.parse(JSON.stringify(trova_(p.id)));
       var row = Db.update('eventi', 'id', p.id, patch, p.versione);
       var d = Storico.diff(before, row, CAL_FIELDS.concat(['note']));
       if (d.changed) Storico.log(user.email, row.id, 'evento', 'modifica', row.id, d.prima, d.dopo);
@@ -230,7 +249,7 @@ var Events = (function () {
     var scelta = String(p.scelta || '');
     if (scelta !== 'tieni' && scelta !== 'usa') throw new CtrlError('INVALID', 'Scelta non valida');
     return Db.withLock(function () {
-      var e = Db.find('eventi', 'id', p.id);
+      var e = trova_(p.id);
       if (!e) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
       if (e.origine !== 'calendar') throw new CtrlError('INVALID', 'Evento non proveniente dal Calendar');
       var mod = json_(e.modificati), diff = json_(e.cal_diff);
@@ -278,7 +297,7 @@ var Events = (function () {
     p = p || {};
     var cantelmoAggiunto = false;   // l'evento che resta è quello di CoolClub: Cantelmo vi si aggiunge e le sue correzioni di prima cadono
     var tenuto = Db.withLock(function () {
-      var a = Db.find('eventi', 'id', p.id), b = Db.find('eventi', 'id', p.con);
+      var a = trova_(p.id), b = trova_(p.con);
       if (!a || !b) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
       if (a.id === b.id || a.origine !== 'calendar' || b.origine !== 'calendar') throw new CtrlError('INVALID', 'Si uniscono solo due eventi diversi arrivati dal Calendar');
       var cc = a.cal_key && !a.cal_key_cantelmo ? a : b.cal_key && !b.cal_key_cantelmo ? b : null;
@@ -297,7 +316,7 @@ var Events = (function () {
       return tieni.id;
     });
     CalendarSync.run(user.email);   // i dati dei due calendari si uniscono subito
-    if (cantelmoAggiunto) Db.withLock(function () { Giorni.usaCalendarioTutte(tenuto, user.email); Turni.riallinea(Db.find('eventi', 'id', tenuto), user.email); });
+    if (cantelmoAggiunto) Db.withLock(function () { Giorni.usaCalendarioTutte(tenuto, user.email); Turni.riallinea(trova_(tenuto), user.email); });
     return get(user, { id: tenuto });
   }
 
@@ -306,7 +325,7 @@ var Events = (function () {
     Users.require(user, 'creareEventi');
     p = p || {};
     Db.withLock(function () {
-      var e = Db.find('eventi', 'id', p.id);
+      var e = trova_(p.id);
       if (!e) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
       if (!e.cal_key || !e.cal_key_cantelmo) throw new CtrlError('INVALID', 'L\'evento non arriva da tutti e due i calendari');
       Db.update('eventi', 'id', e.id, { cal_key_cantelmo: '', separati: aggiungi_(e.separati, e.cal_key_cantelmo), fonti: 'coolclub', orari_nota: '' });
@@ -321,13 +340,21 @@ var Events = (function () {
     Users.require(user, 'creareEventi');
     p = p || {};
     return Db.withLock(function () {
-      var e = Db.find('eventi', 'id', p.id);
+      var e = trova_(p.id);
       if (!e) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
       if (!e.doppione) return get(user, { id: e.id });
-      var o = Db.find('eventi', 'id', e.doppione);
-      Db.update('eventi', 'id', e.id, { doppione: '', separati: aggiungi_(e.separati, e.doppione) }, null, true);
-      if (o) Db.update('eventi', 'id', o.id, { separati: aggiungi_(o.separati, e.id) }, null, true);
-      Storico.log(user.email, e.id, 'evento', 'non_doppione', e.id, '', e.doppione);
+      // tutti i candidati simili dell'altro calendario (non solo quello segnalato): altrimenti il doppione tornerebbe sul secondo
+      var altri = Db.all('eventi').filter(function (o) {
+        return o.id !== e.id && esiste(o) && o.origine === 'calendar' && o.data === e.data && (o.id === e.doppione ||
+          (!!o.cal_key !== !!o.cal_key_cantelmo && !!o.cal_key !== !!e.cal_key && CalendarSync.somiglianza(e.titolo, o.titolo) >= 0.4));
+      });
+      var sep = e.separati;
+      altri.forEach(function (o) {
+        sep = aggiungi_(sep, o.id);
+        Db.update('eventi', 'id', o.id, { separati: aggiungi_(o.separati, e.id) }, null, true);
+      });
+      Db.update('eventi', 'id', e.id, { doppione: '', separati: sep }, null, true);
+      Storico.log(user.email, e.id, 'evento', 'non_doppione', e.id, '', altri.map(function (o) { return o.id; }).join(','));
       return get(user, { id: e.id });
     });
   }
@@ -335,9 +362,9 @@ var Events = (function () {
   function setStato(user, p) {
     Users.require(user, 'cestinare');
     var stato = String(p && p.stato || '');
-    if (STATI_EVENTO.indexOf(stato) < 0) throw new CtrlError('INVALID', 'Stato non valido');
+    if (STATI_EVENTO.indexOf(stato) < 0 || stato === 'eliminato') throw new CtrlError('INVALID', 'Stato non valido');
     return Db.withLock(function () {
-      var e = Db.find('eventi', 'id', p.id);
+      var e = trova_(p.id);
       if (!e) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
       var prima = e.stato;
       var row = Db.update('eventi', 'id', p.id, { stato: stato, aggiornato_il: Util.nowIso(), aggiornato_da: user.email }, p.versione);
@@ -346,6 +373,22 @@ var Events = (function () {
     });
   }
 
-  return { list: list, get: get, create: create, update: update, calendario: calendario, patchSync: patchSync,
+  /**
+   * Elimina un evento dal sito (solo Owner). La riga resta nel foglio come lapide, con le chiavi dei calendari, così la sincronizzazione
+   * non lo ricrea e non nasce un doppione; non compare più in nessuna vista. Calendar e file su Drive non si toccano.
+   */
+  function elimina(user, p) {
+    Users.require(user, 'cestinare');
+    return Db.withLock(function () {
+      var e = trova_(p && p.id);
+      if (!e) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
+      var row = Db.update('eventi', 'id', e.id, { stato: 'eliminato', aggiornato_il: Util.nowIso(), aggiornato_da: user.email }, p.versione);
+      Storico.log(user.email, row.id, 'evento', 'eliminato', row.id, e.stato, 'eliminato');
+      Staff.ricalcolaSicuro_();
+      return { id: row.id, eliminato: true };
+    });
+  }
+
+  return { list: list, get: get, elimina: elimina, esiste: esiste, visibile: visibile, trova: trova_, create: create, update: update, calendario: calendario, patchSync: patchSync,
     unisciCalendari: unisciCalendari, separaCalendari: separaCalendari, diversi: diversi, setStato: setStato, CAL_FIELDS: CAL_FIELDS, COLORE_DEFAULT: COLORE_DEFAULT };
 })();

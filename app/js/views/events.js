@@ -1,6 +1,7 @@
-import { h, icon } from '../ui.js';
-import { store, navigate } from '../app.js';
-import { dayParts, monthLabel, today, timeRange, shortDate, giornoLungo } from '../format.js';
+import { h, icon, toast } from '../ui.js';
+import { api } from '../api.js';
+import { store, navigate, rimuoviEvento } from '../app.js';
+import { dayParts, monthLabel, today, timeRange, shortDate, giornoLungo, classeFonte } from '../format.js';
 import { openEventForm } from './eventForm.js';
 import { staffNomi } from '../persone.js';
 
@@ -42,10 +43,15 @@ export function renderList(pane, selectedId) {
     const multi = !g && e.data_fine && e.data_fine !== e.data ? 'fino al ' + shortDate(e.data_fine) : '';
     const meta = [multi, orario, e.luogo].filter(Boolean).join(' · ') || (e.origine === 'manuale' ? 'Evento manuale' : '—');
     const sovrapposto = !!(g && g.staff && g.staff.some(x => x.livello === 'sovrapposizione'));
+    const nol = e.noleggio_n || 0;
     const ind = h('div', { class: 'ind', 'aria-label': 'Documentazione' },
       icon('piano', 'piano' + (e.stato_doc.piano ? ' on' : ''), e.stato_doc.piano ? 'Piano di produzione presente' : 'Piano di produzione mancante'),
       icon('materiale', 'materiale' + (e.stato_doc.materiale ? ' on' : ''), e.stato_doc.materiale ? 'Lista materiale presente' : 'Lista materiale mancante'),
-      icon('scheda', 'scheda' + (e.stato_doc.scheda ? ' on' : ''), e.stato_doc.scheda ? 'Scheda tecnica presente' : 'Scheda tecnica mancante'));
+      icon('scheda', 'scheda' + (e.stato_doc.scheda ? ' on' : ''), e.stato_doc.scheda ? 'Scheda tecnica presente' : 'Scheda tecnica mancante'),
+      // pericolo: c'è materiale da noleggiare (compartimento Noleggio della Material List); spento se non c'è nulla
+      nol > 0 || store.user.permessi.modificare
+        ? icon('warn', 'rischio' + (nol > 0 ? ' on' : ''), nol > 0 ? 'Materiale da noleggiare: ' + nol + (nol === 1 ? ' voce' : ' voci') : 'Nessun materiale da noleggiare')
+        : null);
     const finito = (g ? g.data : (e.data_fine || e.data)) < t;
     const staff = g && g.staff ? g.staff : (e.staff || []);
     const loadInOut = inizio || fine
@@ -59,12 +65,13 @@ export function renderList(pane, selectedId) {
         !staff.length && !finito ? h('span', { class: 'help' }, 'nessuno staff') : null,
         e.da_confermare ? h('span', { class: 'tag warn', title: 'Nomi trovati nella descrizione, da confermare nell\'evento' }, e.da_confermare + ' da confermare') : null)
       : null;
-    return h('button', {
-      class: 'ev' + (e.stato === 'annullato' ? ' annullato' : '') + (finito ? ' passato' : ''),
-      role: 'listitem', 'aria-current': e.id === selId ? 'true' : null, 'data-id': e.id, 'data-giorno': g ? g.data : null,
+    const fonte = classeFonte(e);
+    const bottone = h('button', {
+      class: 'ev' + (finito ? ' passato' : ''), type: 'button',
+      'aria-current': e.id === selId ? 'true' : null, 'data-id': e.id, 'data-giorno': g ? g.data : null,
       onclick: () => navigate('#/e/' + e.id)
     },
-    h('span', { class: 'bar', style: { background: e.colore } }),
+    h('span', { class: 'bar' + (fonte ? ' ' + fonte : ''), style: fonte ? null : { background: e.colore } }),
     h('span', { class: 'day' }, h('b', {}, p.day), h('small', {}, p.wd)),
     h('span', { style: { minWidth: 0 } },
       h('div', { class: 't' }, e.titolo),
@@ -72,11 +79,36 @@ export function renderList(pane, selectedId) {
         isToday ? h('span', { class: 'tag today', style: { marginRight: '6px' } }, 'Oggi') : null,
         multiGiorno ? h('span', { class: 'gg' }, 'Giorno ' + g.n + ' di ' + g.di) : null,
         sovrapposto ? h('span', { class: 'lv lv-rosso', style: { marginRight: '6px' }, title: 'Una persona ha un altro impegno che si sovrappone in questa giornata' }, '⚠ Sovrapposizione') : null,
-        e.stato === 'annullato' ? h('span', { class: 'tag danger', style: { marginRight: '6px' } }, 'Annullato') : null,
         meta),
       loadInOut,
       nomi),
     ind);
+    const wrap = h('div', { class: 'evw' + (store.user.permessi.cestinare ? ' canDel' : ''), role: 'listitem' }, bottone);
+    if (store.user.permessi.cestinare) wrap.append(bottoneElimina(e, wrap));
+    return wrap;
+  }
+
+  /** Cestino (solo Owner): il primo tocco chiede conferma, il secondo elimina. Fratello del pulsante riga, non dentro. */
+  function bottoneElimina(e, wrap) {
+    let armato = false, timer = 0;
+    const b = h('button', { class: 'ev-del', type: 'button', 'data-k': 'elimina', 'aria-label': 'Elimina evento ' + e.titolo, title: 'Elimina evento', onclick: async () => {
+      if (!armato) {
+        armato = true; b.classList.add('armed'); wrap.classList.add('armato');
+        b.replaceChildren(icon('trash'), 'Conferma eliminazione');
+        timer = setTimeout(disarma, 4000);
+        return;
+      }
+      clearTimeout(timer); b.disabled = true;
+      try {
+        await api('eventi.elimina', { id: e.id });   // senza controllo di versione: la scelta è esplicita, una sincronizzazione nel frattempo non deve bloccarla
+        const apertoOra = location.hash === '#/e/' + e.id;
+        rimuoviEvento(e.id);
+        toast('Evento eliminato');
+        if (apertoOra) navigate('#/');
+      } catch (err) { toast(err.message, 'err'); b.disabled = false; disarma(); }
+    } }, icon('trash'));
+    function disarma() { armato = false; b.classList.remove('armed'); wrap.classList.remove('armato'); b.replaceChildren(icon('trash')); }
+    return b;
   }
 
   function draw() {

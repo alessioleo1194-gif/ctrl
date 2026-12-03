@@ -5,7 +5,7 @@
  *   "tutte le giornate" (giorni_tutti) oppure solo quelle scelte. È anche la base dello Staff Work Report.
  * - Orario del turno = il suo, se l'Owner lo ha scritto, altrimenti quello della giornata. Sempre orari PIANIFICATI.
  * - Controllo disponibilità (solo Owner, mai bloccante). Per ogni giornata, rispetto agli altri turni confermati
- *   di eventi non annullati della stessa persona:
+ *   di eventi che si vedono sul sito (attivi: non eliminati, archiviati né annullati) della stessa persona:
  *     sovrapposizione  orari che si incrociano (anche a cavallo della mezzanotte)   → rosso
  *     da_verificare    stessa data, ma manca un orario                               → arancione
  *     stesso_giorno    stessa data, orari che non si toccano                         → azzurro
@@ -44,7 +44,7 @@ var Turni = (function () {
     Db.all('turni').forEach(function (t) {
       if (!attivo(t)) return;
       var g = gi[t.giorno_id], e = ev[t.evento_id];
-      if (g && e) out.push(arricchisci_(t, g, e));
+      if (g && e && Events.esiste(e)) out.push(arricchisci_(t, g, e));
     });
     return out;
   }
@@ -70,7 +70,7 @@ var Turni = (function () {
     var tutti = carica_();
     var perEmail = {};
     tutti.forEach(function (x) {
-      if (x.e.stato === 'annullato') return;
+      if (!Events.visibile(x.e)) return;
       (perEmail[x.email] = perEmail[x.email] || []).push(x);
     });
     var livelli = {};
@@ -92,7 +92,7 @@ var Turni = (function () {
       livello: function (turnoId) { return livelli[turnoId] || { livello: null, altri: [] }; },
       sovrapposizioniEvento: function (eventoId) {
         var n = 0;
-        tutti.forEach(function (x) { if (x.e.id === eventoId && x.e.stato !== 'annullato' && livelli[x.t.id] && livelli[x.t.id].livello === 'sovrapposizione') n++; });
+        tutti.forEach(function (x) { if (x.e.id === eventoId && Events.visibile(x.e) && livelli[x.t.id] && livelli[x.t.id].livello === 'sovrapposizione') n++; });
         return n;
       }
     };
@@ -100,7 +100,7 @@ var Turni = (function () {
 
   /** Disponibilità di una persona nelle giornate indicate di un evento (anche se non ancora assegnata). */
   function valuta_(email, giorniRows, tutti) {
-    var miei = tutti.filter(function (x) { return x.email === email && x.e.stato !== 'annullato'; });
+    var miei = tutti.filter(function (x) { return x.email === email && Events.visibile(x.e); });
     return giorniRows.map(function (g) {
       var proprio = miei.filter(function (x) { return x.g.id === g.id; })[0];
       var ora = proprio ? { data: g.data, iv: proprio.iv } : { data: g.data, iv: Giorni.intervallo(g.data, g.ora_inizio, g.ora_fine) };
@@ -296,7 +296,7 @@ var Turni = (function () {
 
   // ---------- azioni dell'Owner ----------
   function eventoDi_(id) {
-    var e = Db.find('eventi', 'id', String(id || ''));
+    var e = Events.trova(String(id || ''));
     if (!e) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
     return e;
   }
