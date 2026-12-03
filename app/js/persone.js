@@ -22,8 +22,9 @@ export function nomeTag(p) {
   return el;
 }
 
-/** Nomi dello staff per le card: i primi due e "+N". */
-export function staffNomi(staff, max = 2) {
+/** Nomi dello staff per le card: i primi quattro e "+N" solo oltre. */
+export const NOMI_IN_ANTEPRIMA = 4;
+export function staffNomi(staff, max = NOMI_IN_ANTEPRIMA) {
   const out = staff.slice(0, max).map(nomeTag);
   if (staff.length > max) {
     out.push(h('span', { class: 'nm more', title: staff.slice(max).map(s => s.nome).join(', ') }, '+' + (staff.length - max)));

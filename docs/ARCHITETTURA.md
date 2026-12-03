@@ -44,7 +44,7 @@ In alto compare il badge **TEST** quando si è sull'ambiente di prova.
 Tabelle in `backend/src/02_Schema.js`. Eventi:
 
 - `origine = calendar`: titolo, date, orari, luogo, descrizione e colore arrivano dal Calendar (aggiornati ogni ora).
-  Un evento sparito dal Calendar diventa `annullato`, ricompare `attivo` se torna. Gli `archiviati` non vengono toccati.
+  Un evento sparito dal Calendar diventa `eliminato` (riga tenuta come promemoria, sparisce da elenco, sovrapposizioni e report) e non viene più ricreato; ricompare `attivo` solo se tornava dal Calendar. Gli `archiviati` non vengono toccati. L'Owner può eliminare un evento anche da CTRL (`eventi.elimina`): resta `eliminato`. `annullato` esiste solo nei dati vecchi (migrati a `eliminato` da `setupProduzione`).
 - `origine = manuale`: creati dall'admin in CTRL, modificabili interamente.
 - Eventi ricorrenti: ogni occorrenza è un evento distinto (`cal_key = id@data`).
 - Il colore è quello dell'evento sul Calendar; se l'evento non ne ha uno, quello del calendario.
@@ -101,7 +101,7 @@ Giornate e turni (`25_Giorni.js`, `26_Turni.js`, tabelle `giorni` e `turni`): og
 una correzione a mano (`cal_base` ≠ `cal_inizio|cal_fine`) la giornata risulta in differenza (`diff`) finché l'utente sceglie (`giorni.calendario`).
 Le giornate non si cancellano (`eliminato`); una giornata tolta a mano non ritorna con la sync. Fine ≤ inizio = giorno dopo (intervalli in minuti assoluti,
 `Giorni.intervallo`). Un turno è una riga per tecnico e giornata, creato dalle assegnazioni confermate (`assegnazioni.giorni_tutti`); orari vuoti = come la giornata.
-`Turni.analizza` confronta i turni della stessa persona su eventi non annullati: sovrapposizione / da_verificare / stesso_giorno. Solo l'Owner vede orari dei
+`Turni.analizza` confronta i turni della stessa persona su eventi visibili (attivi; non archiviati né eliminati): sovrapposizione / da_verificare / stesso_giorno. Solo l'Owner vede orari dei
 turni, email e conflitti. I turni sono anche la base dello Staff Work Report (nessun archivio a parte).
 
 Staff Work Report (`27_Report.js`, `app/js/views/report.js`): `report.righe` (righe + totali + riepilogo per tecnico + valori per le tendine) e `report.statistiche`

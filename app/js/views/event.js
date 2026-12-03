@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { h, icon, toast, loading } from '../ui.js';
-import { store, navigate, upsertEvent, loadEvents, refreshList } from '../app.js';
-import { dateRange, timeRange, orarioGiornata, stamp, shortDate } from '../format.js';
+import { store, navigate, upsertEvent, loadEvents, refreshList, rimuoviEvento } from '../app.js';
+import { dateRange, timeRange, orarioGiornata, stamp, shortDate, classeFonte } from '../format.js';
 import { openEventForm } from './eventForm.js';
 import { allegatiCard } from './allegati.js';
 import { staffCard } from './staff.js';
@@ -76,10 +76,10 @@ function draw(pane, ev, extra) {
   const p = store.user.permessi;
   const back = h('a', { class: 'btn ghost mob-only', href: '#/', style: { marginLeft: '-12px', paddingLeft: '8px' } }, icon('back'), 'Eventi');
 
-  const head = h('header', { class: 'detail-head', style: { '--ev-color': ev.colore } },
+  const fonteCls = classeFonte(ev);
+  const head = h('header', { class: 'detail-head' + (fonteCls ? ' ' + fonteCls : ''), style: fonteCls ? null : { '--ev-color': ev.colore } },
     h('div', { class: 'row', style: { justifyContent: 'space-between', minHeight: '28px' } }, back, h('span', { class: 'desk-spacer' }),
       h('div', { class: 'row' },
-        ev.stato === 'annullato' ? h('span', { class: 'tag danger' }, 'Annullato sul Calendar') : null,
         ev.stato === 'archiviato' ? h('span', { class: 'tag' }, 'Archiviato') : null,
         h('span', { class: 'tag' }, ev.origine === 'calendar' ? 'Google Calendar' : 'Manuale'))),
     h('h1', {}, ev.titolo),
@@ -325,17 +325,29 @@ function adminCard(ev, pane) {
       if (stato === 'archiviato') navigate('#/'); else draw(pane, upd);
     } catch (e) { toast(e.message, 'err'); btn.disabled = false; }
   };
-  let confirmArm = false;
-  const archBtn = h('button', { class: 'btn danger', onclick: (e) => {
-    if (!confirmArm) { confirmArm = true; e.currentTarget.textContent = 'Conferma archiviazione'; setTimeout(() => { confirmArm = false; archBtn.textContent = 'Archivia evento'; }, 4000); return; }
-    setStato('archiviato', e.currentTarget);
-  } }, 'Archivia evento');
+  /** Elimina: una sola conferma (primo tocco arma, secondo elimina). Il dato resta nel foglio come eliminato, ma sparisce ovunque. */
+  let confirmArm = false, timer = 0;
+  const delBtn = h('button', { class: 'btn danger', 'data-k': 'elimina-evento', onclick: async (e) => {
+    if (!confirmArm) {
+      confirmArm = true; delBtn.textContent = 'Conferma eliminazione';
+      timer = setTimeout(() => { confirmArm = false; delBtn.textContent = 'Elimina evento'; }, 4000);
+      return;
+    }
+    clearTimeout(timer); e.currentTarget.disabled = true;
+    try {
+      await api('eventi.elimina', { id: ev.id });
+      rimuoviEvento(ev.id);
+      toast('Evento eliminato');
+      navigate('#/');
+    } catch (err) { toast(err.message, 'err'); delBtn.disabled = false; confirmArm = false; delBtn.textContent = 'Elimina evento'; }
+  } }, 'Elimina evento');
   return h('section', { class: 'card' },
     h('header', {}, h('span', { class: 'label' }, 'Amministrazione')),
     h('div', { class: 'in row' },
       ev.stato === 'archiviato'
         ? h('button', { class: 'btn', onclick: (e) => setStato('attivo', e.currentTarget) }, 'Ripristina evento')
-        : archBtn,
+        : null,
+      delBtn,
       ev.cartella_url ? h('a', { class: 'btn', href: ev.cartella_url, target: '_blank', rel: 'noopener' }, icon('folder'), 'Cartella Drive') : null,
-      h('span', { class: 'help' }, 'Archiviare toglie l\'evento dalla lista senza cancellare nulla.')));
+      h('span', { class: 'help' }, 'Eliminare toglie l\'evento dal sito (e da sovrapposizioni e report). Non tocca il Google Calendar.')));
 }

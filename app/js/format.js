@@ -79,3 +79,14 @@ export function orarioGiornata(g) {
   if (f) return 'fino alle ' + f;
   return 'orario da definire';
 }
+
+/**
+ * Colore dell'evento per calendario di provenienza: Cantelmo PRODUZIONE arancione, CoolClub PRODUZIONE rosso.
+ * Un evento presente su entrambi è arancione; quelli manuali tengono il colore scelto (classe vuota).
+ */
+export function classeFonte(e) {
+  const f = String(e.fonti || '').split('+');
+  if (f.includes('cantelmo')) return 'src-ct';
+  if (f.includes('coolclub')) return 'src-cc';
+  return '';
+}

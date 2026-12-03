@@ -1,5 +1,5 @@
 /**
- * CTRL API · versione 0.15.1
+ * CTRL API · versione 0.16.0
  * FILE GENERATO da scripts/build-backend.mjs a partire da backend/src: non modificarlo a mano.
  * Per aggiornare il server: incolla tutto il contenuto al posto di Codice.gs nell'editor Apps Script,
  * salva, poi Esegui il deployment > Gestisci deployment > modifica > Nuova versione.
@@ -14,7 +14,7 @@
  * impostate una sola volta dalle funzioni setupProduzione() / setupTest()
  * in 90_Setup.js.
  */
-var CTRL_VERSION = '0.15.1';
+var CTRL_VERSION = '0.16.0';
 var CTRL_TZ = 'Europe/Rome';
 
 var Config = (function () {
@@ -4133,6 +4133,7 @@ function setup_(env) {
   migraColori_(log);
   migraNomeOwner_(log);
   migraGiorni_(log);
+  migraEliminati_(log);
   if (!Settings.getRaw('schema_versione')) Settings.setRaw('schema_versione', String(SCHEMA_VERSION));
 
   installTriggers_();
@@ -4143,6 +4144,21 @@ function setup_(env) {
 
   console.log(log.join('\n'));
   return log;
+}
+
+/**
+ * 0.16.0: gli eventi che la sincronizzazione aveva messo "annullato" (spariti dal Calendar) vengono tolti dal sito ("eliminato"),
+ * come fa ora la sincronizzazione. Idempotente. Gli "annullato" impostati da una persona restano come sono.
+ */
+function migraEliminati_(log) {
+  var n = 0;
+  Db.all('eventi').forEach(function (e) {
+    if (e.origine !== 'calendar' || e.stato !== 'annullato' || e.aggiornato_da !== 'calendar') return;
+    Db.update('eventi', 'id', e.id, { stato: 'eliminato' }, null, true);
+    Storico.log('calendar', e.id, 'evento', 'eliminato', e.id, 'annullato', 'eliminato');
+    n++;
+  });
+  if (n) log.push('Eventi "annullato" tolti dal sito: ' + n);
 }
 
 /**

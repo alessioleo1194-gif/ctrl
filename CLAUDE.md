@@ -32,5 +32,7 @@ Leggi questo file e `docs/ARCHITETTURA.md` prima di ogni modifica.
 - Solo `03_Db.js` parla con SpreadsheetApp: per cambiare database si riscrive solo quel file.
 - Frontend: JavaScript senza framework né build, moduli ES in `app/js`. Nessuna libreria esterna caricata da CDN
   senza versione bloccata. Colori solo tramite le variabili in `app/css/ctrl.css`.
-- Indicatori fissi: piano verde, materiale arancione, scheda tecnica verde con icona diversa.
+- Indicatori fissi: piano verde, materiale arancione, scheda tecnica verde con icona diversa; sotto il materiale l'icona di pericolo (rosso, `--rischio`)
+  accesa solo se la Material List ha voci nel compartimento Noleggio.
+- Colore evento per calendario: Cantelmo PRODUZIONE arancione (`--src-ct`), solo CoolClub PRODUZIONE rosso (`--src-cc`); gli eventi manuali tengono il colore scelto.
 - Netlify gratuito ha circa 20 pubblicazioni al mese: raggruppare le modifiche, non aprire PR per ogni ritocco.

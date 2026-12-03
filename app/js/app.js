@@ -65,6 +65,38 @@ function revalidaElenco() {
   }).catch(() => { /* resta l'elenco che c'è */ }).finally(() => { revalidando = false; });
 }
 
+/**
+ * Rilegge l'elenco dal server e ridisegna: serve quando un evento esce dall'elenco (eliminato, archiviato),
+ * perché cambiano anche gli avvisi che dipendono dagli altri eventi (sovrapposizioni).
+ */
+export async function rileggiElenco() {
+  const mut = ++mutazioni;
+  try {
+    const nuovi = await api('eventi.list', {});
+    elencoAl = Date.now();
+    if (mut !== mutazioni || !store.events) return;
+    const vecchi = new Map(store.events.map(e => [e.id, e]));
+    store.events = nuovi.map(e => { const v = vecchi.get(e.id); return v && v.versione === e.versione ? { ...e, allegati: v.allegati, produzione: v.produzione, storico: v.storico } : e; });
+    refreshList();
+  } catch { /* resta l'elenco locale, già senza l'evento */ }
+}
+
+/** Un evento è stato eliminato: sparisce subito dall'elenco e poi si rilegge il server. */
+export function rimuoviEvento(id) {
+  if (!store.events) return;
+  mutazioni++;
+  const i = store.events.findIndex(e => e.id === id);
+  if (i >= 0) store.events.splice(i, 1);
+  ridisegnaElenco();
+  rileggiElenco();
+}
+
+/** Aggiorna in elenco quante voci da noleggiare ha l'evento (icona di pericolo) senza rileggere nulla. */
+export function noleggioAggiornato(ids, n) {
+  (store.events || []).filter(x => ids.includes(x.id)).forEach(x => { x.noleggio_n = n; });
+  refreshList();
+}
+
 /** Ciò che l'elenco mostra di un evento: documenti, file e storico arrivano solo col dettaglio e non contano. */
 const perElenco = (e) => { const { allegati, produzione, storico, ...r } = e; return JSON.stringify(r); };
 
@@ -84,7 +116,7 @@ export function upsertEvent(ev) {
   if (!store.events) return;
   mutazioni++;
   const i = store.events.findIndex(e => e.id === ev.id);
-  if (ev.stato === 'archiviato') { if (i >= 0) { store.events.splice(i, 1); ridisegnaElenco(); } return; }
+  if (ev.stato === 'archiviato') { if (i >= 0) { store.events.splice(i, 1); ridisegnaElenco(); rileggiElenco(); } return; }
   const cambiato = i < 0 || perElenco(store.events[i]) !== perElenco(ev);
   if (i >= 0) store.events[i] = ev; else store.events.push(ev);
   store.events.sort((a, b) => (a.data + (a.ora_inizio || '99:99') + a.titolo).localeCompare(b.data + (b.ora_inizio || '99:99') + b.titolo));

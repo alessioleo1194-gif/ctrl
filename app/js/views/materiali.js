@@ -8,7 +8,9 @@ import { apriFoglio } from './foglio.js';
 export function renderMateriali(main, produzioneId) { return apriFoglio(main, produzioneId, 'materiali', { crea }); }
 
 const nuovaVoce = () => ({ id: nuovoId('m'), voce: '', qta: '', note: '' });
-const voceVuota = (x) => !x.voce && !x.qta && !x.note;
+const voceVuota = (x) => !x.voce && !x.qta && !x.note && !x.fornitore;
+/** Il Noleggio ha un id fisso: due persone che lo creano insieme non ne fanno due. */
+const ID_NOLEGGIO = 's-noleggio';
 const copiaVoce = (x) => ({ ...x, id: nuovoId('m'), preso: '' });   // una copia non è ancora stata ritirata
 const contaVoce = (x) => !!(x.voce || '').trim();
 
@@ -32,17 +34,34 @@ export function crea(r, modifica) {
   const inAttesa = new Set();                // id delle righe spuntate/tolte e non ancora salvate
   let selModo = null;
 
+  const modello = !!r.modello;
+  const fornitoriNoti = r.fornitori || [];   // da chi si è già noleggiato in altre liste: un aiuto, non un obbligo
   const sezioneVuota = () => ({ id: nuovoId('s'), nome: '', righe: [] });
-  if (!dati.sezioni.length) dati.sezioni.push(sezioneVuota());
+  const sezioneNoleggio = () => ({ id: ID_NOLEGGIO, nome: 'Noleggio', noleggio: true, righe: [] });
+  /**
+   * Le sezioni sono le location, più UNA sola sezione fissa "Noleggio", sempre in fondo (non nei modelli).
+   * Se per errore ce ne fosse più d'una (due modifiche insieme) le righe si riuniscono nella prima.
+   */
+  function sistema() {
+    const nol = dati.sezioni.filter(x => x.noleggio);
+    const luoghi = dati.sezioni.filter(x => !x.noleggio);
+    let n = modello ? null : nol[0];
+    if (n) nol.slice(1).forEach(x => n.righe.push(...x.righe));
+    else if (modifica && !modello) n = sezioneNoleggio();
+    if (n) { n.nome = 'Noleggio'; n.noleggio = true; }
+    if (!luoghi.length) luoghi.push(sezioneVuota());
+    dati.sezioni.splice(0, dati.sezioni.length, ...luoghi, ...(n ? [n] : []));
+  }
+  sistema();
 
   const unici = (valori) => { const v = new Set(); return valori.filter(x => { const k = x.toLowerCase(); if (!x || v.has(k)) return false; v.add(k); return true; }); };
   const tutte = () => dati.sezioni.flatMap(s => s.righe);
 
   function griglia(s) {
     const g = creaGriglia({
-      etichetta: s.nome || 'Location', righe: s.righe, nuovaRiga: nuovaVoce, autoCresci: true, minimoRighe: 5, solaLettura: !modifica,
+      etichetta: s.noleggio ? 'Noleggio' : (s.nome || 'Location'), righe: s.righe, nuovaRiga: s.noleggio ? () => ({ ...nuovaVoce(), fornitore: '' }) : nuovaVoce, autoCresci: true, minimoRighe: s.noleggio ? 3 : 5, solaLettura: !modifica,
       vuota: voceVuota, maxRighe: 500,
-      riassunto: (x) => ({ testa: x.qta ? x.qta + '×' : '', titolo: x.voce || '—', sotto: x.note || '' }),
+      riassunto: (x) => ({ testa: x.qta ? x.qta + '×' : '', titolo: x.voce || '—', sotto: [x.fornitore ? 'Da: ' + x.fornitore : '', x.note || ''].filter(Boolean).join(' · ') }),
       colonne: [
         { chiave: 'voce', titolo: 'Item', classe: 'c-voce', opzioni: (riga) => {
           const qui = unici(tutte().filter(x => x !== riga).map(x => x.voce)).map(v => ({ valore: v }));
@@ -50,6 +69,10 @@ export function crea(r, modifica) {
           return qui.concat(libreria.filter(l => !nomi.has(l.voce.toLowerCase())).map(l => ({ valore: l.voce, dettaglio: l.note || '', extra: l })));
         } },
         { chiave: 'qta', titolo: 'Quantity', classe: 'c-qta', modo: 'decimal' },
+        ...(s.noleggio ? [{ chiave: 'fornitore', titolo: 'Da chi', classe: 'c-forn', opzioni: (riga) => {
+          const qui = s.righe.filter(x => x !== riga).map(x => (x.fornitore || '').trim());
+          return unici(qui.concat(fornitoriNoti)).map(v => ({ valore: v }));
+        } }] : []),
         { chiave: 'note', titolo: 'Notes', classe: 'c-note' }
       ],
       onScelta: (riga, chiave, o) => {
@@ -58,7 +81,7 @@ export function crea(r, modifica) {
         if (ex) { if (!riga.note) riga.note = ex.note || ''; }
         if (!riga.qta) riga.qta = '1';
       },
-      onModifica: () => notifica()
+      onModifica: () => { aggiornaConta(); notifica(); }
     });
     return g;
   }
@@ -73,7 +96,7 @@ export function crea(r, modifica) {
         setTimeout(() => { armato = false; elimina.replaceChildren(icon('x')); elimina.setAttribute('aria-label', 'Delete location ' + (s.nome || '')); }, 3500); return;
       }
       dati.sezioni.splice(dati.sezioni.indexOf(s), 1);
-      if (!dati.sezioni.length) dati.sezioni.push(sezioneVuota());
+      sistema();
       disegna(); notifica();
     } }, icon('x'));
     const duplica = h('button', { class: 'btn ghost', title: 'Duplicate this location with all its rows', onclick: () => {
@@ -84,6 +107,22 @@ export function crea(r, modifica) {
       if (i) { i.focus(); i.select(); }
     } }, icon('copy'), 'Duplicate');
     return h('div', { class: 'sez-banda' }, nome, modifica ? [duplica, elimina] : null);
+  }
+
+  /** Numero di voci nell'intestazione del Noleggio: segue quello che si scrive. */
+  function aggiornaConta() {
+    const n = dati.sezioni.filter(x => x.noleggio).reduce((t, x) => t + x.righe.filter(contaVoce).length, 0);
+    const el = contenitore && contenitore.querySelector('.sez-conta');
+    if (el) el.textContent = String(n);
+  }
+
+  /** Intestazione del Noleggio: nome fisso, nessun duplica/elimina/rinomina. */
+  function bandaNoleggio(s) {
+    return h('div', { class: 'sez-banda sez-banda-nol' },
+      icon('warn', 'rischio on'),
+      h('span', { class: 'sez-nome fisso' }, 'Noleggio'),
+      h('span', { class: 'help sez-fisso' }, 'materiale da noleggiare · fisso, sempre in fondo'),
+      h('span', { class: 'mono sez-conta' }, String(s.righe.filter(contaVoce).length)));
   }
 
   /* ── Ritiro: la lista come checklist da usare sul posto ─────────────────────────────────────────── */
@@ -134,7 +173,7 @@ export function crea(r, modifica) {
     },
     h('span', { class: 'rit-cb', 'aria-hidden': 'true' }),
     h('span', { class: 'rit-q mono' }, x.qta ? x.qta + '×' : ''),
-    h('span', { class: 'rit-v' }, x.voce, x.note ? h('small', {}, x.note) : null, nonSalvata ? h('small', { class: 'rit-pend' }, 'non salvato') : null));
+    h('span', { class: 'rit-v' }, x.voce, x.fornitore ? h('small', {}, 'Da: ' + x.fornitore) : null, x.note ? h('small', {}, x.note) : null, nonSalvata ? h('small', { class: 'rit-pend' }, 'non salvato') : null));
   }
 
   function cambiaModo(on) {
@@ -156,20 +195,27 @@ export function crea(r, modifica) {
       nuova.value = '';                       // il cambio di fuoco manda un "change": senza questo creerebbe la location due volte
       const s = { ...sezioneVuota(), nome };
       dati.sezioni.push(s);
+      sistema();                              // la nuova location va prima del Noleggio
       disegna(); notifica();
       const g = griglie.find(x => x.sezione === s);
       if (g) g.griglia.focus(0, 0);
     };
     nuova.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); crea(); } });
     nuova.addEventListener('change', crea);
-    contenitore.replaceChildren(...griglie.map(({ sezione, griglia: g }) =>
-      h('section', { class: 'card sez', 'data-sez': sezione.id }, bandaSezione(sezione, g), h('div', { class: 'in sfoglio' }, g.el))),
-      modifica ? h('section', { class: 'card sez nuova-sez' }, h('div', { class: 'sez-banda' }, nuova)) : null);
+    const schede = griglie.map(({ sezione, griglia: g }) =>
+      h('section', { class: 'card sez' + (sezione.noleggio ? ' sez-noleggio' : ''), 'data-sez': sezione.id }, sezione.noleggio ? bandaNoleggio(sezione) : bandaSezione(sezione, g), h('div', { class: 'in sfoglio' }, g.el)));
+    const nuovaScheda = modifica ? h('section', { class: 'card sez nuova-sez' }, h('div', { class: 'sez-banda' }, nuova)) : null;
+    // le location, poi "nuova location", poi il Noleggio sempre per ultimo
+    const iNol = dati.sezioni.findIndex(x => x.noleggio);
+    contenitore.replaceChildren(...(iNol < 0 ? [...schede, nuovaScheda] : [...schede.slice(0, iNol), nuovaScheda, ...schede.slice(iNol)]).filter(Boolean));
   }
 
-  const pulito = () => ({
-    sezioni: dati.sezioni.map(s => ({ ...s, righe: s.righe.filter(x => !voceVuota(x)) })).filter(s => s.nome.trim() || s.righe.length)
-  });
+  const pulito = () => {
+    const luoghi = dati.sezioni.filter(s => !s.noleggio).map(s => ({ ...s, righe: s.righe.filter(x => !voceVuota(x)) })).filter(s => s.nome.trim() || s.righe.length);
+    // il Noleggio c'è nel documento solo se ha righe: aprire la lista non crea nulla
+    const nol = dati.sezioni.filter(s => s.noleggio).map(s => ({ ...s, nome: 'Noleggio', righe: s.righe.filter(x => !voceVuota(x)) })).filter(s => s.righe.length);
+    return { sezioni: [...luoghi, ...nol] };
+  };
 
   return {
     dati: pulito,
@@ -183,11 +229,11 @@ export function crea(r, modifica) {
     applicaModello: (m, prova = false) => {
       const vuoto = !tutte().some(contaVoce);
       const meta = prova ? JSON.parse(JSON.stringify(dati)) : dati;
-      if (vuoto) meta.sezioni.splice(0, meta.sezioni.length);
+      if (vuoto) meta.sezioni.splice(0, meta.sezioni.length, ...meta.sezioni.filter(x => x.noleggio));
       let aggiunte = 0, saltate = 0;
       (m.sezioni || []).forEach(ms => {
         const nome = (ms.nome || '').trim();
-        let s = meta.sezioni.find(x => (x.nome || '').trim().toLowerCase() === nome.toLowerCase());
+        let s = meta.sezioni.find(x => !x.noleggio && (x.nome || '').trim().toLowerCase() === nome.toLowerCase());
         if (!s) { s = { ...sezioneVuota(), nome }; meta.sezioni.push(s); }
         s.righe = s.righe.filter(x => !voceVuota(x));
         const voci = new Set(s.righe.filter(contaVoce).map(x => x.voce.trim().toLowerCase()));
@@ -199,8 +245,7 @@ export function crea(r, modifica) {
           s.righe.push({ id: nuovoId('m'), voce: x.voce, qta: x.qta || '', unita: x.unita || '', note: x.note || '', preso: '' });
         });
       });
-      if (!meta.sezioni.length) meta.sezioni.push(sezioneVuota());
-      if (!prova) { if (contenitore) disegna(); notifica(); }
+      if (!prova) { sistema(); if (contenitore) disegna(); notifica(); }
       return { aggiunte, saltate, vuoto };
     },
     suStato: (st) => {
@@ -215,12 +260,14 @@ export function crea(r, modifica) {
         h('button', { type: 'button', 'data-modo': 'ritiro', 'aria-pressed': String(ritiro), onclick: () => cambiaModo(true) }, 'Ritiro'));
       return [selModo];
     },
+    /** Quante voci da noleggiare ci sono ora (stesso conto del server): accende l'icona di pericolo in elenco. */
+    noleggioN: () => pulito().sezioni.filter(x => x.noleggio).reduce((n, x) => n + x.righe.filter(contaVoce).length, 0),
     lingua: () => lingua,
     impostaLingua: (lg) => { lingua = lg; },
     costruisci: (lg) => costruisciMateriali(prod, eventi, pulito(), { lingua: lg }),
     ricarica: (unito) => {
       dati.sezioni.splice(0, dati.sezioni.length, ...unito.sezioni);
-      if (!dati.sezioni.length) dati.sezioni.push(sezioneVuota());
+      sistema();
       if (contenitore) disegna();
     },
     distruggi: () => griglie.forEach(x => x.griglia.distruggi())

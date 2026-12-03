@@ -98,7 +98,7 @@ test('dettaglio evento, note di produzione salvate davvero nel database', async 
   await expect(page.getByRole('heading', { name: 'Cantelmo: Maria Mazzotta' })).toBeVisible();
   await expect(page.getByText('Referente Luca')).toBeVisible();
   const stripe = await page.locator('.detail-head').evaluate(el => getComputedStyle(el, '::before').backgroundColor);
-  expect(stripe).toBe('rgb(244, 81, 30)');
+  expect(stripe).toBe('rgb(217, 54, 54)');   // 0.16.0: colore per calendario (CoolClub PRODUZIONE = rosso), non più quello scelto nel Calendar
   await expect(page.locator('.detail-meta .mono')).toHaveText('21:00–23:30');
   await page.getByLabel('Note di produzione').fill('Carico alle 15, ingresso da via Libertini');
   await page.getByRole('button', { name: 'Salva note' }).click();
@@ -546,8 +546,8 @@ test('Material List: foglio già pronto, scrivo location e voci, incollo da Exce
   await apriMateriali(page, env);
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /aggiungi/i })).toHaveCount(0);
-  await expect(page.locator('.sez')).toHaveCount(2);                                   // una location già pronta + "nuova location"
-  await expect(page.locator('.griglia tbody tr')).toHaveCount(5);
+  await expect(page.locator('.sez')).toHaveCount(3);                                   // una location già pronta + "nuova location" + Noleggio
+  await expect(page.locator('.sez:not(.sez-noleggio) .griglia tbody tr')).toHaveCount(5);
   // nome della location e prime righe, solo tastiera
   await page.getByLabel('Location name').first().fill('MAIN STAGE');
   await page.getByLabel('Location · Item · riga 1').click();
@@ -558,20 +558,20 @@ test('Material List: foglio già pronto, scrivo location e voci, incollo da Exce
   await incolla(page, 'Location · Item · riga 2', 'XLR Cables\t20\t10 m\nDI Box\t4\tActive\nPower Strips\t6\t');
   expect(await page.getByLabel('Location · Notes · riga 3').inputValue()).toBe('Active');
   // la tabella cresce da sola: sempre una riga libera in fondo
-  await expect(page.locator('.griglia tbody tr')).toHaveCount(5);
+  await expect(page.locator('.sez:not(.sez-noleggio) .griglia tbody tr')).toHaveCount(5);
   await incolla(page, 'Location · Item · riga 5', 'Cavo 1\t1\t\nCavo 2\t1\t');
-  await expect(page.locator('.griglia tbody tr')).toHaveCount(7);
+  await expect(page.locator('.sez:not(.sez-noleggio) .griglia tbody tr')).toHaveCount(7);
   // nuova location scrivendo il nome
   await page.getByLabel('New location name').fill('FOH');
   await page.getByLabel('New location name').press('Enter');
-  await expect(page.locator('.sez')).toHaveCount(3);
+  await expect(page.locator('.sez')).toHaveCount(4);
   await expect(page.getByLabel('FOH · Item · riga 1')).toBeFocused();
   await page.keyboard.type('Mixing Console'); await page.keyboard.press('Tab'); await page.keyboard.type('1'); await page.keyboard.press('Tab');
   await page.keyboard.type('Yamaha DM7');
   // duplico la location FOH
   await page.locator('.sez', { has: page.getByLabel('Location name').filter({ hasText: '' }) }).first();
   await page.locator('[data-sez]').nth(1).getByRole('button', { name: 'Duplicate' }).click();
-  await expect(page.locator('.sez')).toHaveCount(4);
+  await expect(page.locator('.sez')).toHaveCount(5);
   await expect(page.getByLabel('Location name').nth(2)).toHaveValue('FOH (copy)');
   await expect(page.getByLabel('FOH (copy) · Item · riga 1')).toHaveValue('Mixing Console');
   await noHorizontalScroll(page);
@@ -625,7 +625,7 @@ test('Material List: la libreria suggerisce materiali già usati in altri eventi
   await salvato(page);
   await page.getByRole('button', { name: /Delete location/ }).first().click();
   await expect(page.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
-  await expect(page.locator('[data-sez]')).toHaveCount(1);
+  await expect(page.locator('[data-sez]')).toHaveCount(2);
   await page.getByRole('button', { name: 'Confirm delete' }).click();
   await expect(page.getByLabel('Location name').first()).toHaveValue('');              // resta sempre un foglio pronto
   await salvato(page);
@@ -1142,9 +1142,9 @@ test('telefono · Material List: location, voci con quantità numerica, suggerim
   // nuova location scrivendo il nome, e duplicazione
   await page.getByPlaceholder(/New location/).fill('BACKLINE');
   await page.getByPlaceholder(/New location/).press('Enter');
-  await expect(page.locator('.sez')).toHaveCount(3);
-  await page.getByRole('button', { name: 'Duplicate' }).first().click();
   await expect(page.locator('.sez')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Duplicate' }).first().click();
+  await expect(page.locator('.sez')).toHaveCount(5);
   await expect(page.locator('.sez').nth(1).locator('.rm-riga')).toHaveCount(2);
   await noHorizontalScroll(page);
   // documento

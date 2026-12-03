@@ -19,6 +19,9 @@
   --warn: #a8740a;
   --danger: #c62828;
   --cal-ct: #7b3fe4;   /* etichetta Cantelmo PRODUZIONE (CoolClub usa --accent) */
+  --src-ct: #f08a00;   /* colore evento: Cantelmo PRODUZIONE (arancione) */
+  --src-cc: #d93636;   /* colore evento: CoolClub PRODUZIONE (rosso) */
+  --rischio: #d93636;  /* icona pericolo: materiale da noleggiare */
   --danger-soft: #fdecec;
   --focus: #1d5fe0;
   --shadow: 0 8px 28px rgba(17, 20, 26, .14);
@@ -43,6 +46,7 @@
     --text: #e9ecf0; --mute: #98a1ae; --faint: #6b7482; --accent: #5b93ff; --accent-ink: #08101f;
     --accent-soft: #15233d; --ok: #36c27a; --mat: #f2933a; --warn: #e5b53a; --danger: #f06363;
     --danger-soft: #2c1517; --focus: #7aa7ff; --shadow: 0 10px 34px rgba(0, 0, 0, .55); --cal-ct: #b48cff;
+    --src-ct: #ffa11f; --src-cc: #ff5d5d; --rischio: #ff5d5d;
     color-scheme: dark;
   }
 }
@@ -51,6 +55,7 @@
   --text: #e9ecf0; --mute: #98a1ae; --faint: #6b7482; --accent: #5b93ff; --accent-ink: #08101f;
   --accent-soft: #15233d; --ok: #36c27a; --mat: #f2933a; --warn: #e5b53a; --danger: #f06363;
   --danger-soft: #2c1517; --focus: #7aa7ff; --shadow: 0 10px 34px rgba(0, 0, 0, .55); --cal-ct: #b48cff;
+  --src-ct: #ffa11f; --src-cc: #ff5d5d; --rischio: #ff5d5d;
   color-scheme: dark;
 }
 
@@ -164,26 +169,41 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 .search input { padding-left: 34px; min-height: 38px; font-size: 15px; }
 .search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--faint); }
 .month { padding: 18px 16px 6px; }
+.evw { position: relative; }
 .ev {
   display: grid; grid-template-columns: 4px 50px minmax(0, 1fr) auto; gap: 12px; align-items: center;
   width: 100%; padding: 12px 16px 12px 0; border: 0; border-bottom: 1px solid var(--line);
   background: none; text-align: left; cursor: pointer; color: inherit; min-height: 64px;
 }
+.evw.canDel .ev { padding-right: 60px; }
 .ev:hover { background: var(--surface-2); }
 .ev[aria-current="true"] { background: var(--accent-soft); }
 .ev .bar { align-self: stretch; border-radius: 0 3px 3px 0; }
+.ev .bar.src-ct, .detail-head.src-ct { --ev-color: var(--src-ct); }
+.ev .bar.src-cc, .detail-head.src-cc { --ev-color: var(--src-cc); }
+.ev .bar.src-ct { background: var(--src-ct); }
+.ev .bar.src-cc { background: var(--src-cc); }
 .ev .day { text-align: center; line-height: 1.05; }
 .ev .day b { display: block; font: 700 19px/1.1 var(--mono); }
 .ev .day small { font: 600 10px/1 var(--mono); letter-spacing: .08em; color: var(--mute); }
 .ev .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev .m { font-size: 13px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ev.annullato .t { text-decoration: line-through; color: var(--mute); }
 .ev.passato { opacity: .62; }
-.ind { display: flex; gap: 6px; }
+/* cestino: solo Owner, accanto alla riga (non dentro il pulsante); una sola conferma */
+.ev-del { position: absolute; right: 8px; bottom: 8px; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid transparent; border-radius: var(--radius-s); background: none; color: var(--faint); cursor: pointer; font: 600 13px/1 var(--font); padding: 0 8px; }
+.ev-del svg { width: 18px; height: 18px; }
+.ev-del:hover { color: var(--danger); border-color: var(--line-strong); }
+.ev-del.armed { color: #fff; background: var(--danger); border-color: var(--danger); }
+.evw.armato .ev { padding-right: 190px; }
+/* indicatori: piano · materiale · scheda, e sotto il materiale il pericolo (materiale da noleggiare) */
+.ind { display: grid; grid-template-columns: repeat(3, 20px); grid-auto-rows: 20px; gap: 4px 6px; }
 .ind svg { width: 20px; height: 20px; color: var(--line-strong); }
 .ind .on.piano { color: var(--ok); }
 .ind .on.materiale { color: var(--mat); }
 .ind .on.scheda { color: var(--ok); }
+.ind .rischio { grid-column: 2; grid-row: 2; }
+.ind .on.rischio { color: var(--rischio); }
 .tag { display: inline-flex; align-items: center; gap: 4px; font: 600 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 4px 6px; border-radius: 4px; border: 1px solid var(--line-strong); color: var(--mute); }
 .tag.danger { color: var(--danger); border-color: var(--danger); }
 .tag.today { color: var(--accent); border-color: var(--accent); }
@@ -799,3 +819,13 @@ button.link { border: 0; background: none; padding: 0; font: inherit; font-weigh
 .desc-cc-t { display: block; margin-bottom: 4px; font: 700 10.5px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--faint); }
 .avvisi-cal { display: grid; gap: 8px; margin-top: 12px; }
 .avviso-cal .row { margin-top: 8px; }
+
+/* ── Noleggio (Material List): compartimento fisso, sempre in fondo ─────────────────────────────── */
+.sez-noleggio { border-color: var(--rischio); }
+.sez-banda-nol { background: color-mix(in srgb, var(--rischio) 9%, var(--surface-2)); border-bottom-color: var(--rischio); }
+.sez-banda-nol svg { width: 20px; height: 20px; color: var(--rischio); flex: none; }
+.sez-nome.fisso { display: block; cursor: default; flex: none; padding-inline: 4px; }
+.sez-fisso { flex: 1; min-width: 0; }
+.sez-conta { font-weight: 700; color: var(--rischio); }
+.sez-noleggio .griglia td.col-fornitore { background: var(--accent-soft); }
+.sez-noleggio .griglia td.col-fornitore input { background: transparent; }

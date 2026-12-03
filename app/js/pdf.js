@@ -101,7 +101,7 @@ export async function creaPdf(d, nome, opz = {}) {
       if (y > H - 50) { pdf.addPage(); y = M + 5; }
       titolo(s.nome);
       pdf.autoTable({
-        ...stile, startY: y + 1, head: [d.colonne.map(testoPdf)], body: s.righe.map(r => r.map(testoPdf)),
+        ...stile, startY: y + 1, head: [(s.colonne || d.colonne).map(testoPdf)], body: s.righe.map(r => r.map(testoPdf)),
         columnStyles: { 0: { cellWidth: 80 }, 1: { cellWidth: 20, halign: 'right' } }
       });
       y = pdf.lastAutoTable.finalY + 7;

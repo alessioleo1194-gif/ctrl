@@ -43,7 +43,7 @@ const SCHEMI = {
     giorni: { campi: ['data'], figli: { righe: { campi: ['sez', 'ora', 'att', 'loc', 'note'] } } }
   } },
   materiali: { campi: [], figli: {
-    sezioni: { campi: ['nome'], figli: { righe: { campi: ['voce', 'qta', 'unita', 'note', 'preso'] } } }
+    sezioni: { campi: ['nome', 'noleggio'], figli: { righe: { campi: ['voce', 'qta', 'unita', 'note', 'preso', 'fornitore'] } } }
   } }
 };
 

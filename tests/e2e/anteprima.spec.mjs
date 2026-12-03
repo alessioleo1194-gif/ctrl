@@ -102,7 +102,7 @@ test('elenco: una striscia di giornata separa i giorni, gli eventi dello stesso 
   await expect(seps.nth(0)).toContainText('2 eventi');
   await expect(seps.nth(1)).toContainText('1 evento');
   // ordine nel DOM: striscia, i due eventi del primo giorno (per orario), striscia, festa, striscia, cena
-  const sequenza = await page.locator('[role=list] > .dsep, [role=list] > .ev').evaluateAll(els => els.map(e => e.classList.contains('dsep') ? 'S' + e.dataset.data : (e.querySelector('.t').textContent)));
+  const sequenza = await page.locator('[role=list] > .dsep, [role=list] > .evw').evaluateAll(els => els.map(e => e.classList.contains('dsep') ? 'S' + e.dataset.data : (e.querySelector('.t').textContent)));
   expect(sequenza).toEqual(['S' + isoDay(1), 'Aperitivo in giardino', 'Concerto serale', 'S' + isoDay(2), 'Festa di paese', 'S' + isoDay(3), 'Cena aziendale']);
   // la striscia si vede: ha uno sfondo diverso dalla pagina e un bordo colorato sopra
   const stile = await seps.first().evaluate(el => { const c = getComputedStyle(el); return [c.backgroundColor, c.borderTopWidth, c.borderTopColor]; });
