@@ -225,7 +225,7 @@ test('sync Calendar: crea, gestisce più giorni, tutto il giorno, colori, descri
   assert.ok(list.every(e => e.stato_doc.piano === false));
 });
 
-test('sync Calendar: aggiorna, annulla, riattiva, non tocca manuali e archiviati, nessun duplicato', () => {
+test('sync Calendar: aggiorna, toglie dal sito, riattiva, non tocca manuali e archiviati, nessun duplicato', () => {
   const d1 = isoDay(3);
   const events = [
     { id: 'a@google.com', title: 'Uno', start: romeTime(d1, '21:00'), end: romeTime(d1, '22:00') },
@@ -243,10 +243,10 @@ test('sync Calendar: aggiorna, annulla, riattiva, non tocca manuali e archiviati
   ];
   let r = call(env.ctx, 'sync.run', {}, t);
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.deepEqual({ c: r.data.creati, a: r.data.aggiornati, x: r.data.annullati }, { c: 0, a: 1, x: 1 });
+  assert.deepEqual({ c: r.data.creati, a: r.data.aggiornati, x: r.data.rimossi }, { c: 0, a: 1, x: 1 });
   let all = call(env.ctx, 'eventi.list', { archiviati: true }, t).data;
   assert.equal(all.find(e => e.titolo === 'Uno spostato').data, isoDay(4));
-  assert.equal(all.find(e => e.titolo === 'Due').stato, 'annullato');
+  assert.equal(all.find(e => e.titolo === 'Due'), undefined, 'sparito dal Calendar: sparisce dal sito, non resta "annullato"');
   assert.equal(all.find(e => e.titolo === 'Tre').stato, 'archiviato', 'gli archiviati restano tali');
   assert.equal(all.find(e => e.id === manual.id).stato, 'attivo', 'i manuali non vengono toccati');
 
@@ -254,7 +254,7 @@ test('sync Calendar: aggiorna, annulla, riattiva, non tocca manuali e archiviati
   r = call(env.ctx, 'sync.run', {}, t);
   assert.equal(r.data.riattivati, 1);
   r = call(env.ctx, 'sync.run', {}, t);
-  assert.deepEqual({ c: r.data.creati, a: r.data.aggiornati, x: r.data.annullati, ri: r.data.riattivati }, { c: 0, a: 0, x: 0, ri: 0 }, 'seconda sync senza cambi non scrive');
+  assert.deepEqual({ c: r.data.creati, a: r.data.aggiornati, x: r.data.rimossi, ri: r.data.riattivati }, { c: 0, a: 0, x: 0, ri: 0 }, 'seconda sync senza cambi non scrive');
   all = call(env.ctx, 'eventi.list', { archiviati: true }, t).data;
   assert.equal(all.length, 4);
   const imp = call(env.ctx, 'impostazioni.get', {}, t).data;

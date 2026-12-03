@@ -204,7 +204,7 @@ var Giorni = (function () {
   }
 
   function eventoDi_(id) {
-    var e = Db.find('eventi', 'id', String(id || ''));
+    var e = Events.trova(String(id || ''));
     if (!e) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
     return e;
   }

@@ -12,12 +12,12 @@ var Produzioni = (function () {
     return vivo(r) ? r : null;
   }
   function evento(id) {
-    var e = Db.find('eventi', 'id', String(id || ''));
+    var e = Events.trova(String(id || ''));
     if (!e) throw new CtrlError('NOT_FOUND', 'Evento non trovato');
     return e;
   }
   function eventiDi(pid) {
-    return Db.all('eventi').filter(function (e) { return e.progetto_id === pid; })
+    return Db.all('eventi').filter(function (e) { return e.progetto_id === pid && Events.esiste(e); })
       .sort(function (a, b) { return String(a.data).localeCompare(String(b.data)); });
   }
 
@@ -67,7 +67,7 @@ var Produzioni = (function () {
       Staff.richiediEvento(user, e);
       if (e.progetto_id === pr.id) return riepilogo(pr.id);
       if (trova(e.progetto_id)) throw new CtrlError('INVALID', 'Questo evento fa già parte di un\'altra scheda di produzione');
-      Db.update('eventi', 'id', e.id, { progetto_id: pr.id }, null, true);
+      Db.update('eventi', 'id', e.id, { progetto_id: pr.id, noleggio_n: String(Documenti.noleggioDi(pr.id)) }, null, true);
       Db.update('progetti', 'id', pr.id, { tipo: 'festival', aggiornato_il: Util.nowIso(), aggiornato_da: user.email });
       aggiornaDate(pr.id);
       Storico.log(user.email, e.id, 'produzione', 'collega', pr.id, '', { evento: e.titolo });
@@ -84,7 +84,7 @@ var Produzioni = (function () {
       Staff.richiediProduzione(user, pr.id);
       if (e.progetto_id !== pr.id) throw new CtrlError('NOT_FOUND', 'Evento non collegato a questa scheda');
       if (eventiDi(pr.id).length <= 1) throw new CtrlError('INVALID', 'Una scheda di produzione deve avere almeno un evento');
-      Db.update('eventi', 'id', e.id, { progetto_id: '' }, null, true);
+      Db.update('eventi', 'id', e.id, { progetto_id: '', noleggio_n: '0' }, null, true);
       aggiornaDate(pr.id);
       Storico.log(user.email, e.id, 'produzione', 'scollega', pr.id, { evento: e.titolo }, '');
       return riepilogo(pr.id);

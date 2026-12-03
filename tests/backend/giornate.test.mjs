@@ -417,13 +417,13 @@ test('disponibilità: "assegna comunque" non è mai bloccato e il conflitto vien
   ok(call(env.ctx, 'staff.gestisci', { evento_id: ev(env, 'Secondo').id, azione: 'rimuovi', email: 'marco@example.com' }, env.token));
   assert.equal(owner('Primo').livello, null);
 
-  // evento annullato: non fa conflitto
+  // evento sparito dal Calendar (tolto dal sito): non fa conflitto
   ok(aggiungi(env, 'Secondo', 'marco@example.com'));
   assert.equal(owner('Primo').livello, 'sovrapposizione');
   impostaCal(env, [orario('a@g', 'Primo', 5, '18:00', 5, '22:00')]);
   sync(env);
-  assert.equal(ev(env, 'Secondo').stato, 'annullato');
-  assert.equal(owner('Primo').livello, null, 'un evento annullato non occupa nessuno');
+  assert.equal(ev(env, 'Secondo'), undefined, 'sparito dal Calendar: non si vede più sul sito');
+  assert.equal(owner('Primo').livello, null, 'un evento tolto dal sito non occupa nessuno');
   assert.equal(ok(verifica(env, 'Primo', 'marco@example.com')).livello, null);
 });
 

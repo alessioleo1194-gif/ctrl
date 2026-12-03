@@ -16,8 +16,10 @@
  * - I dati corretti a mano in CTRL vincono su entrambi i calendari (Events.patchSync). Eccezione: quando un evento già in CTRL
  *   si unisce per la prima volta a Cantelmo PRODUZIONE, le correzioni fatte prima (dati dell'evento e orari delle giornate)
  *   lasciano il posto ai dati di Cantelmo; quelle fatte dopo l'unione restano.
- * - Un evento diventa "annullato" solo se sparisce da tutti i calendari da cui arrivava; se Cantelmo non si riesce a leggere,
- *   i suoi eventi restano come sono e l'errore va nello stato della sincronizzazione.
+ * - Un evento sparito da TUTTI i calendari da cui arrivava viene tolto dal sito (stato "eliminato": la riga resta come lapide con le
+ *   sue chiavi, così non si ricrea né si duplica). Se ricompare sul Calendar con la stessa chiave e l'aveva tolto la sincronizzazione,
+ *   torna attivo; se l'ha eliminato l'Owner dal sito resta eliminato. Se un calendario non si riesce a leggere, o torna vuoto pur avendo
+ *   molti eventi attivi (lettura sospetta), i suoi eventi restano come sono e l'errore va nello stato della sincronizzazione.
  * - Eventi manuali non vengono mai toccati.
  */
 var CalendarSync = (function () {
@@ -26,7 +28,8 @@ var CalendarSync = (function () {
   var LUOGO_CANTELMO = 'Officine Cantelmo, Lecce';
   var SEPARATORE_CC = '— Da CoolClub PRODUZIONE —';
   var SICURO = 0.75;      // somiglianza dei titoli da cui si uniscono da soli
-  var DUBBIO = 0.4;       // da qui in su, con stessa data, si segnala un possibile doppione
+  var DUBBIO = 0.4;       // da qui in su, con stessa data, è lo stesso evento (se il candidato è uno solo) o un possibile doppione (se sono più d'uno)
+  var LETTURA_SOSPETTA = 3;   // calendario che torna vuoto con almeno tanti eventi attivi nella finestra: non si toglie nulla
 
   // Colori evento di Google Calendar (EventColor 1-11). Fonte: palette standard del Calendar.
   var EVENT_COLORS = {
@@ -99,7 +102,7 @@ var CalendarSync = (function () {
   }
 
   /* ── somiglianza dei titoli ─────────────────────────────────────────────────────────────────────── */
-  var CODE = { standup: 1, stand: 1, up: 1, comedy: 1, by: 1, dj: 1, set: 1, live: 1, concerto: 1, in: 1, e: 1, di: 1, the: 1 };
+  var CODE = { coolclub: 1, cantelmo: 1, standup: 1, stand: 1, up: 1, comedy: 1, by: 1, dj: 1, set: 1, live: 1, concerto: 1, in: 1, e: 1, di: 1, the: 1 };
   function parole(t) {
     var s = String(t || '').toLowerCase()
       .replace(/[àáâä]/g, 'a').replace(/[èéêë]/g, 'e').replace(/[ìíîï]/g, 'i').replace(/[òóôö]/g, 'o').replace(/[ùúûü]/g, 'u');
@@ -179,13 +182,23 @@ var CalendarSync = (function () {
 
     return Db.withLock(function () {
       var stamp = Util.nowIso();
-      var res = { creati: 0, aggiornati: 0, annullati: 0, riattivati: 0, uniti: 0, letti: ccEv.length,
+      var res = { creati: 0, aggiornati: 0, rimossi: 0, riattivati: 0, uniti: 0, letti: ccEv.length,
         cantelmo: ctCal.letto ? { letti: ctEv.length } : { errore: ctCal.errore } };
       var ccByKey = {}, ctByKey = {};
       ccEv.forEach(function (x) { ccByKey[x.key] = x.f; });
       ctEv.forEach(function (x) { ctByKey[x.key] = x.f; });
 
       var righe = Db.all('eventi').filter(function (r) { return r.origine === 'calendar'; });
+      // lettura sospetta: un calendario vuoto che ha molti eventi attivi nella finestra è quasi certamente un errore, non una pulizia
+      function sospetta(campoKey, nLetti) {
+        if (nLetti) return false;
+        var attivi = righe.filter(function (r) { return r[campoKey] && r.stato === 'attivo' && r.data >= fromIso && r.data <= toIso; }).length;
+        return attivi >= LETTURA_SOSPETTA;
+      }
+      var ccIgnoto = sospetta('cal_key', ccEv.length);
+      var ctSospetto = ctCal.letto && sospetta('cal_key_cantelmo', ctEv.length);
+      if (ccIgnoto) res.avviso = 'Il calendario CoolClub PRODUZIONE è arrivato vuoto: nessun evento è stato tolto.';
+      if (ctSospetto) res.avviso = (res.avviso ? res.avviso + ' ' : '') + 'Il calendario Cantelmo PRODUZIONE è arrivato vuoto: nessun evento è stato tolto.';
       var appenaUnitiCt = {};   // eventi appena uniti a Cantelmo: le vecchie correzioni a mano lasciano il posto ai suoi dati
       var perCc = {}, perCt = {};
       righe.forEach(function (r) { if (r.cal_key) perCc[r.cal_key] = r; if (r.cal_key_cantelmo) perCt[r.cal_key_cantelmo] = r; });
@@ -199,7 +212,7 @@ var CalendarSync = (function () {
       function candidati(f, key, lato, esclusa) {
         var altro = lato === 'ct' ? 'cc' : 'ct';
         return righe.filter(function (r) {
-          if (r === esclusa || r.data !== f.data) return false;
+          if (r === esclusa || r.data !== f.data || r.stato === 'eliminato') return false;
           var haCc = !!r.cal_key, haCt = !!r.cal_key_cantelmo;
           if (altro === 'cc' ? (!haCc || haCt) : (!haCt || haCc)) return false;
           if (key && lista_(r.separati).indexOf(key) >= 0) return false;
@@ -211,6 +224,9 @@ var CalendarSync = (function () {
       }
 
       function crea(lato, key, f) {
+        // mai due righe con la stessa chiave del Calendar (anche se una è eliminata: la lapide resta quella)
+        var esistente = lato === 'cc' ? perCc[key] : perCt[key];
+        if (esistente) return esistente;
         var riga = {
           id: Util.newId('ev'), origine: 'calendar', cal_key: lato === 'cc' ? key : '', cal_key_cantelmo: lato === 'ct' ? key : '',
           stato: 'attivo', note: '', creato_il: stamp, creato_da: 'calendar', aggiornato_il: stamp, aggiornato_da: 'calendar',
@@ -228,9 +244,10 @@ var CalendarSync = (function () {
       /** Evento visto per la prima volta: si aggancia all'evento dell'altro calendario se l'abbinamento è sicuro e unico. */
       function primaVolta(lato, key, f) {
         var c = candidati(f, key, lato, null);
-        var sicuri = c.filter(function (x) { return x.s >= SICURO; });
-        if (sicuri.length === 1 && (c.length === 1 || c[1].s < SICURO)) {
-          var r = sicuri[0].r;
+        // stesso giorno e un solo candidato abbastanza simile → è lo stesso evento; con più candidati si unisce solo se uno è nettamente il migliore
+        var unico = c.length === 1 || (c.length > 1 && c[0].s >= SICURO && c[1].s < SICURO);
+        if (unico) {
+          var r = c[0].r;
           var patch = lato === 'cc' ? { cal_key: key } : { cal_key_cantelmo: key };
           patch.doppione = '';
           // Cantelmo è la fonte più precisa: quando si aggiunge a un evento CoolClub, le correzioni fatte a mano prima non valgono più
@@ -252,16 +269,20 @@ var CalendarSync = (function () {
       righe.slice().forEach(function (row) {
         var cc = row.cal_key ? ccByKey[row.cal_key] : null;
         var ct = row.cal_key_cantelmo ? ctByKey[row.cal_key_cantelmo] : null;
-        var ctIgnoto = !!row.cal_key_cantelmo && !ctCal.letto;          // Cantelmo non letto: i suoi dati restano come sono
-        var presente = !!cc || !!ct || ctIgnoto;
+        // una fonte non letta (o letta vuota in modo sospetto): i suoi dati restano come sono
+        var ctIgnoto = !!row.cal_key_cantelmo && (!ctCal.letto || ctSospetto);
+        var ccSospetto = !!row.cal_key && ccIgnoto;
+        var presente = !!cc || !!ct || ctIgnoto || ccSospetto;
         if (!presente) {
-          if (row.stato !== 'attivo' || row.data < fromIso || row.data > toIso) return;   // fuori finestra: resta com'è
-          Db.update('eventi', 'id', row.id, { stato: 'annullato', aggiornato_il: stamp, aggiornato_da: 'calendar', sync_il: stamp });
-          Storico.log('calendar', row.id, 'evento', 'annullato', row.id, 'attivo', 'annullato');
-          res.annullati++;
+          if (row.stato !== 'attivo' || row.data < fromIso || row.data > toIso) return;   // fuori finestra o già tolto: resta com'è
+          Db.update('eventi', 'id', row.id, { stato: 'eliminato', aggiornato_il: stamp, aggiornato_da: 'calendar', sync_il: stamp });
+          Storico.log('calendar', row.id, 'evento', 'eliminato', row.id, 'attivo', 'eliminato');
+          res.rimossi++;
           return;
         }
-        if (ctIgnoto) return;
+        if (ctIgnoto || ccSospetto) return;
+        // tolto dal sito: lo riporta solo la sincronizzazione che l'aveva tolto (evento tornato sul Calendar), mai l'Owner
+        if (row.stato === 'eliminato' && row.aggiornato_da !== 'calendar') return;
         var f = unisci(cc, ct);
         var patch = Events.patchSync(row, f);   // i dati corretti a mano in CTRL non si toccano
         var fonti = (cc ? 'coolclub' : '') + (cc && ct ? '+' : '') + (ct ? 'cantelmo' : '');
@@ -270,7 +291,7 @@ var CalendarSync = (function () {
           patch.fonti = fonti;
         }
         if ((row.orari_nota || '') !== f.orari_nota) patch.orari_nota = f.orari_nota;
-        var reactivate = row.stato === 'annullato';
+        var reactivate = row.stato === 'annullato' || row.stato === 'eliminato';
         if (reactivate) patch.stato = 'attivo';
         var rigaFinale = row;
         if (Object.keys(patch).length) {

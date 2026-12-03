@@ -153,8 +153,7 @@ test('eventi annullati: restano nel report segnalati ma non entrano nei totali',
   assegna(env, e, 'marco@example.com');
   let r = report(env);
   assert.deepEqual([r.totali.giornate, r.totali.ore, r.righe[0].annullato], [1, 2, false]);
-  env.state.calendar.events = [];
-  ok(call(env.ctx, 'sync.run', {}, env.token));
+  ok(call(env.ctx, 'eventi.stato', { id: e.id, stato: 'annullato' }, env.token));   // dato vecchio: la sincronizzazione non lo imposta più
   r = report(env);
   assert.equal(r.righe.length, 1, 'la riga resta');
   assert.deepEqual([r.righe[0].annullato, r.righe[0].stato_evento, r.totali.giornate, r.totali.ore, r.totali.annullate], [true, 'annullato', 0, 0, 1]);
@@ -222,7 +221,11 @@ test('statistiche: gli eventi annullati e gli altri mesi non contano', () => {
   const e = ok(call(env.ctx, 'eventi.list', {}, env.token))[0];
   assegna(env, e, 'marco@example.com');
   assert.equal(stat(env, '2026-11-18T12:00').persone[0].giornate_future, 1);
-  env.state.calendar.events = [];
-  ok(call(env.ctx, 'sync.run', {}, env.token));
+  ok(call(env.ctx, 'eventi.stato', { id: e.id, stato: 'annullato' }, env.token));
   assert.deepEqual(stat(env, '2026-11-18T12:00').persone, [], 'annullato: nessun conteggio');
+  ok(call(env.ctx, 'eventi.stato', { id: e.id, stato: 'attivo' }, env.token));
+  assert.equal(stat(env, '2026-11-18T12:00').persone[0].giornate_future, 1);
+  env.state.calendar.events = [];
+  ok(call(env.ctx, 'sync.run', {}, env.token));   // sparito dal Calendar: tolto dal sito, fuori anche dai conteggi
+  assert.deepEqual(stat(env, '2026-11-18T12:00').persone, [], 'eliminato: nessun conteggio');
 });

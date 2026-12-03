@@ -23,6 +23,7 @@ var ACTIONS = {
   'eventi.separa': { fn: function (u, p) { return Events.separaCalendari(u, p); } },
   'eventi.diversi': { fn: function (u, p) { return Events.diversi(u, p); } },
   'eventi.stato': { fn: function (u, p) { return Events.setStato(u, p); } },
+  'eventi.elimina': { fn: function (u, p) { return Events.elimina(u, p); } },
 
   'allegati.carica': { fn: function (u, p) { return Allegati.carica(u, p); } },
   'allegati.scarica': { fn: function (u, p) { return Allegati.scarica(u, p); } },
@@ -100,6 +101,7 @@ function handleRequest(body) {
     if (err instanceof CtrlError) {
       var out = { ok: false, error: { code: err.code, message: err.message } };
       if (err.code === 'CONFLICT' && err.extra) out.error.attuale = err.extra.attuale ? { versione: err.extra.attuale.versione } : null;
+      if (err.code === 'DOPPIONE' && err.extra) out.error.doppione = err.extra.doppione;
       return out;
     }
     console.error('CTRL errore interno', req && req.action, err && err.stack || err);

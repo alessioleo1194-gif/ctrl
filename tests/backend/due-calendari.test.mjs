@@ -144,7 +144,7 @@ test('unione: un evento per coppia, dati da Cantelmo (titolo con "Cantelmo: "), 
 
   // una seconda sincronizzazione non cambia niente
   const r2 = sync(env);
-  assert.deepEqual([r2.creati, r2.aggiornati, r2.uniti, r2.annullati], [0, 0, 0, 0]);
+  assert.deepEqual([r2.creati, r2.aggiornati, r2.uniti, r2.rimossi], [0, 0, 0, 0]);
 });
 
 test('unione di un evento già lavorato: resta lo stesso evento (id, note, documenti); Cantelmo sostituisce le correzioni fatte prima, quelle dopo restano', () => {
@@ -197,7 +197,7 @@ test('Unisci a mano un evento CoolClub già lavorato con uno di Cantelmo: le cor
   assert.deepEqual([u.giorni[0].ora_inizio, u.giorni[0].ora_fine, u.giorni[0].origine_orario], ['20:00', '01:00', 'calendario']);
 });
 
-test('un evento sparisce da un solo calendario: resta attivo con i dati dell\'altro; da tutti e due: annullato', () => {
+test('un evento sparisce da un solo calendario: resta attivo con i dati dell\'altro; da tutti e due: tolto dal sito', () => {
   const env = bootDue();
   sync(env);
   const id = uno(env, 'Cantelmo: Festa Adisu').id;
@@ -214,10 +214,19 @@ test('un evento sparisce da un solo calendario: resta attivo con i dati dell\'al
   e = dettaglio(env, id);
   assert.deepEqual([e.stato, e.titolo, e.fonti], ['attivo', 'Cantelmo: Festa Adisu', 'cantelmo']);
   assert.equal(e.descrizione.includes('Da CoolClub'), false);
-  // sparito da tutti e due: annullato
+  // sparito da tutti e due: tolto dal sito (non "annullato"), fuori da elenco e dettaglio
+  cantelmo(env, ct().filter(x => x.id !== 'ct-adisu'));
+  assert.equal(sync(env).rimossi, 1);
+  assert.equal(evTitolo(env, 'Cantelmo: Festa Adisu').length, 0);
+  assert.equal(call(env.ctx, 'eventi.get', { id }, env.token).error.code, 'NOT_FOUND');
+  assert.ok(rows(env, 'storico').some(s => s.evento_id === id && s.azione === 'eliminato'));
+  assert.equal(sync(env).rimossi, 0, 'la lapide non si tocca più');
+  // se ricompare sul Calendar lo aveva tolto la sincronizzazione: torna, con lo stesso id
+  cantelmo(env, ct());
+  assert.equal(sync(env).riattivati, 1);
+  assert.equal(dettaglio(env, id).stato, 'attivo');
   cantelmo(env, ct().filter(x => x.id !== 'ct-adisu'));
   sync(env);
-  assert.equal(dettaglio(env, id).stato, 'annullato');
   // solo CoolClub, come sempre
   impostaCal(env, coolclub().filter(x => x.id !== 'cc-adisu' && x.id !== 'cc-mercatini'));
   sync(env);
@@ -244,17 +253,30 @@ test('Cantelmo non raggiungibile o non configurato: CoolClub si sincronizza, nul
   assert.equal(dettaglio(env, coro).stato, 'attivo');
 });
 
-test('abbinamento incerto: due candidati uguali → evento separato e possibile doppione (solo Owner); Unisci e "Sono eventi diversi"', () => {
+test('abbinamento: un solo candidato simile si unisce da solo; più candidati uguali → separato e possibile doppione (solo Owner); Unisci e "Sono eventi diversi"', () => {
   const env = boot([
     tutto('cc-k1', 'Cantelmo: Karaoke Indie', 4, 5, { description: FONTE }),
     tutto('cc-k2', 'Cantelmo: Karaoke Indie', 4, 5, { description: 'Seconda sala' }),
-    tutto('cc-opz', 'Cantelmo: Opzione Coolclub (TBC)', 6, 7, { description: 'Da confermare. ' + FONTE })
+    tutto('cc-m1', 'Cantelmo: Magic Show', 8, 9, { description: FONTE }),
+    tutto('cc-m2', 'Cantelmo: Magic Show', 8, 9, { description: 'Seconda sala' }),
+    tutto('cc-serata', 'Cantelmo: Serata Karaoke Notte', 6, 7, { description: FONTE }),
+    tutto('cc-opz', 'Cantelmo: Opzione Coolclub (TBC)', 10, 11, { description: 'Da confermare. ' + FONTE })
   ]);
   utente(env, 'viewer@example.com', 'Vera Viewer', 'VIEWER');
   cantelmo(env, [tutto('ct-k', 'Karaoke Indie', 4, 5, { description: 'load in: 20:00\nfine: 01:00' }),
-    tutto('ct-cc', 'Coolclub party', 6, 7, { description: 'load in: 19:00' })]);
+    tutto('ct-m', 'Magic Show', 8, 9, { description: 'load in: 19:00' }),
+    tutto('ct-serata', 'Karaoke Notte Indie', 6, 7, { description: 'load in: 19:30' }),
+    tutto('ct-cc', 'Coolclub party', 10, 11, { description: 'load in: 19:00' })]);
   const r = sync(env);
-  assert.equal(r.uniti, 0);
+  // titoli non identici ma stesso giorno e un solo candidato: stesso evento, nessun doppione da controllare
+  assert.equal(r.uniti, 1);
+  assert.equal(uno(env, 'Cantelmo: Karaoke Notte Indie').fonti, 'coolclub+cantelmo');
+  assert.equal(evTitolo(env, 'Cantelmo: Serata Karaoke Notte').length, 0);
+  // "coolclub" non è una parola che distingue: "Opzione Coolclub" e "Coolclub party" non si abbinano né si segnalano
+  assert.equal(uno(env, 'Cantelmo: Coolclub party').fonti, 'cantelmo');
+  assert.equal(uno(env, 'Cantelmo: Opzione Coolclub (TBC)').fonti, 'coolclub');
+  assert.ok(!dettaglio(env, uno(env, 'Cantelmo: Coolclub party').id).doppione);
+  // due candidati uguali: non si sa quale, separato e segnalato
   assert.equal(r.doppioni, 2);
   const k = evTitolo(env, 'Cantelmo: Karaoke Indie').find(e => e.fonti === 'cantelmo');
   assert.equal(evTitolo(env, 'Cantelmo: Karaoke Indie').length, 3, 'due CoolClub + uno Cantelmo, non uniti');
@@ -277,14 +299,13 @@ test('abbinamento incerto: due candidati uguali → evento separato e possibile 
   sync(env);
   assert.equal(evTitolo(env, 'Cantelmo: Karaoke Indie').filter(e => e.stato !== 'archiviato').length, 2, 'niente rinasce');
 
-  // somiglianza bassa: segnalato, "Sono eventi diversi" lo toglie per sempre
-  const party = uno(env, 'Cantelmo: Coolclub party');
-  const dp = dettaglio(env, party.id);
-  assert.equal(dp.doppione.titolo, 'Cantelmo: Opzione Coolclub (TBC)');
-  ok(call(env.ctx, 'eventi.diversi', { id: party.id }, env.token));
+  // "Sono eventi diversi" toglie la segnalazione per sempre
+  const magic = evTitolo(env, 'Cantelmo: Magic Show').find(e => e.fonti === 'cantelmo');
+  assert.ok(dettaglio(env, magic.id).doppione);
+  ok(call(env.ctx, 'eventi.diversi', { id: magic.id }, env.token));
   sync(env);
-  assert.ok(!dettaglio(env, party.id).doppione);
-  assert.equal(uno(env, 'Cantelmo: Opzione Coolclub (TBC)').fonti, 'coolclub');
+  assert.ok(!dettaglio(env, magic.id).doppione);
+  assert.equal(evTitolo(env, 'Cantelmo: Magic Show').length, 3);
 });
 
 test('Unisci rifiuta se tutti e due gli eventi hanno già lavoro dentro; Separa divide un evento unito e non si riunisce da solo', () => {
