@@ -1,5 +1,14 @@
 # Registro delle modifiche
 
+## 0.17.1 · Permesso particolare «report»
+
+- Nuovo **permesso particolare** (Impostazioni → Utenti → permessi particolari): «Vede lo Staff Work Report e scarica le ore (PDF/Excel)».
+  Chi lo ha, qualunque sia il ruolo, vede l'icona dello Staff Work Report, le ore di tutti i tecnici, l'esportazione mensile e «Ore di …» (PDF/Excel con scelta di sezioni e giornate).
+  Non apre le Impostazioni e non vede le statistiche sul nome (restano dell'Owner). Controllo sempre nel server (`report.righe` richiede il permesso `report`).
+- **PDF delle ore**: il dettaglio è un unico elenco di tutti gli eventi in ordine di data, senza fasce per settimana (le ore per settimana restano nella tabella in alto, disattivabile).
+- Nel report, chi non può aprire tutti gli eventi vede il titolo come testo (senza link).
+- Server: `CTRL_VERSION` 0.17.1, nessun cambio di schema. Apps Script da aggiornare (nuovo codice + nuova versione della distribuzione, senza `setupProduzione`).
+
 ## 0.17.0 · Scarica ore di una persona (PDF ed Excel)
 
 - **«Scarica ore…»** (solo Owner): nel popup che compare sul nome di un tecnico e nello Staff Work Report (quando è scelto un tecnico, pulsante «Ore di …»).

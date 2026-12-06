@@ -106,7 +106,7 @@ export async function renderReport(main) {
       cella('Data', h('span', { class: 'mono' }, dataIt(r.data))),
       cella('Giorno', r.giorno),
       cella('Tecnico', h('button', { class: 'link', type: 'button', title: 'Mostra solo ' + r.tecnico, onclick: () => { f.email = r.email; carica(); } }, r.tecnico)),
-      cella('Evento', h('a', { href: '#/e/' + r.evento_id }, r.evento), r.di > 1 ? h('span', { class: 'tag' }, 'Giorno ' + r.n + ' di ' + r.di) : null, r.annullato ? h('span', { class: 'tag danger' }, 'Annullato') : null),
+      cella('Evento', store.user.permessi.vedereEventi ? h('a', { href: '#/e/' + r.evento_id }, r.evento) : h('span', {}, r.evento), r.di > 1 ? h('span', { class: 'tag' }, 'Giorno ' + r.n + ' di ' + r.di) : null, r.annullato ? h('span', { class: 'tag danger' }, 'Annullato') : null),
       cella('Location', r.location || '—'),
       cella('Inizio', h('span', { class: 'mono' }, r.ora_inizio || '—')),
       cella('Fine', h('span', { class: 'mono' }, r.ora_fine || '—'), r.dopo_mezzanotte ? h('span', { class: 'tag' }, '+1 giorno') : null),

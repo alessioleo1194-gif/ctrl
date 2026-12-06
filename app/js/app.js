@@ -130,7 +130,7 @@ function topbar() {
     h('a', { class: 'brand', href: '#/', 'aria-label': 'CTRL, torna agli eventi' }, h('span', { class: 'keycap' }, 'CTRL')),
     env === 'test' ? h('span', { class: 'env-badge', title: 'Ambiente di prova: i dati non sono quelli reali' }, 'TEST') : null,
     h('div', { class: 'grow' }),
-    isAdmin ? h('a', { class: 'iconbtn', href: '#/report', title: 'Staff Work Report', 'aria-label': 'Staff Work Report' }, icon('report')) : null,
+    store.user?.permessi?.report ? h('a', { class: 'iconbtn', href: '#/report', title: 'Staff Work Report', 'aria-label': 'Staff Work Report' }, icon('report')) : null,
     isAdmin ? h('a', { class: 'iconbtn', href: '#/impostazioni', title: 'Impostazioni', 'aria-label': 'Impostazioni' }, icon('gear')) : null,
     h('button', { class: 'iconbtn', title: 'Esci', 'aria-label': 'Esci', onclick: logout }, icon('logout'))
   );
@@ -231,7 +231,7 @@ async function route() {
   const bar = topbar();
 
   if (hash.startsWith('#/report')) {
-    if (!store.user.permessi.admin) return navigate('#/');
+    if (!store.user.permessi.report) return navigate('#/');
     const main = h('main', {}, loading('Apertura report…'));
     root.replaceChildren(bar, main);
     const m = await sezione(() => import('./views/report.js'), main);
