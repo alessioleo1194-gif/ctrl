@@ -1,5 +1,17 @@
 # Registro delle modifiche
 
+## 0.17.0 · Scarica ore di una persona (PDF ed Excel)
+
+- **«Scarica ore…»** (solo Owner): nel popup che compare sul nome di un tecnico e nello Staff Work Report (quando è scelto un tecnico, pulsante «Ore di …»).
+  Si apre una finestra con il periodo (mese, anno intero, date libere), le sezioni da includere (numeri in alto, ore per settimana, dettaglio giornate, colonna luogo, colonna note)
+  e l'elenco delle giornate, ciascuna da spuntare; «Tutte» / «Nessuna». Il totale (ore e giornate) si aggiorna mentre si spunta.
+- **PDF** nello stile dei piani di produzione (blu, fasce azzurre): ore totali, giorni lavorativi, media ore al giorno e alla settimana; ore per settimana (lunedì-domenica);
+  dettaglio raggruppato per settimana con data, giorno, evento, luogo, load-in, load-out e ore. Il load-out dopo mezzanotte è segnato «(+1)» e conta nella giornata di inizio.
+- **Excel** con gli stessi dati: foglio RIEPILOGO e foglio DETTAGLIO, con ore e totali come formule (cambiando un orario si aggiorna tutto). Con il dettaglio escluso il file ha solo il riepilogo.
+- Si contano le **ore pianificate** (load-in → load-out). Le giornate senza orario si possono elencare (partono deselezionate) ma non contano nelle ore; gli eventi annullati non compaiono.
+- File: `ORE_Alessio_Leo_Novembre_2026.pdf` / `.xlsx`. Solo frontend: **nessun aggiornamento di Apps Script** (il server resta 0.16.0).
+- Test: unità (settimane ISO, totali, scelta giornate, formule Excel), e2e su desktop e telefono con PDF ed Excel scaricati e riletti (Excel ricalcolato con LibreOffice).
+
 ## 0.16.0 · Pulizia: eliminazioni, doppioni, colori per calendario, nomi in anteprima, Noleggio
 
 - **Eliminare dal Calendar = eliminare dal sito.** Un evento tolto dal Calendar non diventa più «annullato»: sparisce dall'elenco, dalle sovrapposizioni e dal report
