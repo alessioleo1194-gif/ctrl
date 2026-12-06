@@ -213,25 +213,18 @@ export async function creaPdfOre(d, nome, opz, opzPdf = {}) {
     const columnStyles = {};
     colonne.forEach((c, i) => { columnStyles[i] = { cellWidth: c[1] }; });
     columnStyles[idx('Load-in')].halign = 'center'; columnStyles[idx('Load-out')].halign = 'center'; columnStyles[idx('Ore')].halign = 'right';
-    const body = [];
-    d.settimane.forEach(s => {
-      const g = s.ore > 0 ? `${s.giornate} ${s.giornate === 1 ? 'giornata' : 'giornate'} - ${ore1(s.ore)} ore` : 'orario non impostato';
-      body.push([{ content: testoPdf(`SETTIMANA ${s.n} - ${intervalloSettimana(s.lunedi, s.domenica)} - ${g}`.toUpperCase()), colSpan: colonne.length, styles: { fillColor: AZZURRO, textColor: BLU, fontStyle: 'bold', halign: 'left' } }]);
-      s.righe.forEach(r => {
-        body.push(colonne.map(([n]) => {
-          switch (n) {
-            case 'Data': return dataIt(r.data);
-            case 'Giorno': return giornoDi(r.data);
-            case 'Evento': return r.evento;
-            case 'Luogo': return r.location || '-';
-            case 'Load-in': return r.ora_inizio || '-';
-            case 'Load-out': return r.ora_fine ? r.ora_fine + (r.dopo_mezzanotte ? ' (+1)' : '') : '-';
-            case 'Ore': return r.durata_min ? ore1(r.durata_min / 60) : '-';
-            default: return r.nota || '';
-          }
-        }).map(testoPdf));
-      });
-    });
+    const body = d.righe.map(r => colonne.map(([n]) => {
+      switch (n) {
+        case 'Data': return dataIt(r.data);
+        case 'Giorno': return giornoDi(r.data);
+        case 'Evento': return r.evento;
+        case 'Luogo': return r.location || '-';
+        case 'Load-in': return r.ora_inizio || '-';
+        case 'Load-out': return r.ora_fine ? r.ora_fine + (r.dopo_mezzanotte ? ' (+1)' : '') : '-';
+        case 'Ore': return r.durata_min ? ore1(r.durata_min / 60) : '-';
+        default: return r.nota || '';
+      }
+    }).map(testoPdf));
     body.push([{ ...tot('TOTALE'), colSpan: colonne.length - 1 }, tot(ore1(t.ore), { halign: 'right' })]);
     pdf.autoTable({ ...stile, startY: y + 1, head: [colonne.map(c => ({ content: testoPdf(c[0]), styles: { halign: columnStyles[colonne.indexOf(c)].halign || 'left' } }))], body, columnStyles });
     y = pdf.lastAutoTable.finalY + 4;

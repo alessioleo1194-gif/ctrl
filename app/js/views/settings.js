@@ -106,7 +106,8 @@ function usersCard(users, reload) {
 const PERMESSI_EXTRA = {
   tutti_documenti: 'Vede i documenti di tutti gli eventi',
   carica: 'Può caricare file',
-  modifica: 'Può modificare Plan e Material List'
+  modifica: 'Può modificare Plan e Material List',
+  report: 'Vede lo Staff Work Report e scarica le ore (PDF/Excel)'
 };
 
 function userForm(u, reload) {

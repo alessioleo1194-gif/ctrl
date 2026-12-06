@@ -44,6 +44,36 @@ test('permessi: report e statistiche solo all\'Owner, anche chiamando l\'API dir
   }
 });
 
+test('permesso particolare «report»: vede lo Staff Work Report e le ore di tutti, ma niente Impostazioni né statistiche sui nomi', () => {
+  const env = boot();
+  const marco = utente(env, 'marco@example.com', 'Marco Serra');
+  utente(env, 'anna@example.com', 'Anna De Luca');
+  const e = evento(env, 'Festival', '2026-11-10', '2026-11-10', '21:00', '23:00', 'Castello, Lecce');
+  assegna(env, e, 'marco@example.com'); assegna(env, e, 'anna@example.com');
+  const osp = utente(env, 'osp@example.com', 'Ospite', 'VIEWER');
+  assert.equal(call(env.ctx, 'report.righe', {}, osp).error.code, 'FORBIDDEN');
+  ok(call(env.ctx, 'utenti.save', { email: 'osp@example.com', nome: 'Ospite', ruolo: 'VIEWER', permessi_extra: ['report'] }, env.token));
+  assert.deepEqual(ok(call(env.ctx, 'utenti.list', {}, env.token)).find(u => u.email === 'osp@example.com').permessi_extra, ['report']);
+  // senza altri permessi: report e basta
+  const me = ok(call(env.ctx, 'auth.me', {}, osp));
+  assert.equal(me.permessi.report, true);
+  assert.equal(me.permessi.impostazioni, false);
+  assert.equal(me.permessi.admin, false);
+  const r = ok(call(env.ctx, 'report.righe', { anno: '2026', mese: '11', email: 'marco@example.com' }, osp));
+  assert.equal(r.righe.length, 1);
+  assert.equal(r.totali.ore, 2);
+  assert.equal(ok(call(env.ctx, 'report.righe', {}, osp)).righe.length, 2);       // anche le ore degli altri tecnici
+  for (const azione of ['report.statistiche', 'utenti.list', 'eventi.create', 'eventi.elimina', 'staff.gestisci', 'turni.salva']) {
+    { const x = call(env.ctx, azione, { evento_id: e.id, id: e.id }, osp); assert.equal(x.error && x.error.code, 'FORBIDDEN', azione + ' ' + JSON.stringify(x).slice(0, 120)); }
+  }
+  // un altro utente, senza il permesso, resta fuori; toglierlo chiude di nuovo
+  assert.equal(call(env.ctx, 'report.righe', {}, marco).error.code, 'FORBIDDEN');
+  ok(call(env.ctx, 'utenti.save', { email: 'osp@example.com', nome: 'Ospite', ruolo: 'VIEWER', permessi_extra: [] }, env.token));
+  assert.equal(call(env.ctx, 'report.righe', {}, osp).error.code, 'FORBIDDEN');
+  // il proprietario non ha bisogno di permessi particolari
+  assert.equal(call(env.ctx, 'utenti.save', { email: 'admin@example.com', nome: 'x', permessi_extra: ['report'] }, env.token).ok, false);
+});
+
 test('tre giornate = tre righe, una per tecnico e giornata, nessun duplicato anche dopo modifiche e riassegnazioni', () => {
   const env = boot();
   utente(env, 'marco@example.com', 'Marco Serra');

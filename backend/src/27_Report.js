@@ -49,7 +49,7 @@ var Report = (function () {
 
   /** Righe del report con filtri (anno, mese, da/a, tecnico, evento) e riepiloghi. */
   function righe(user, p) {
-    Users.require(user, 'impostazioni');
+    Users.require(user, 'report');
     p = p || {};
     var tutte = tutteLeRighe_();
     var anno = p.anno ? String(p.anno) : '';

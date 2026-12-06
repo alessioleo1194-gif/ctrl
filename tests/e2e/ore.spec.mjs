@@ -20,6 +20,7 @@ const ANNO = OGGI.slice(0, 4);
 const gg = (n) => `${MESE}-${String(n).padStart(2, '0')}`;
 const MESI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 const NOME_MESE = MESI[Number(MESE.slice(5)) - 1];
+const MESI_EN = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 
 async function setup(page) {
   await page.route(/script\.google(usercontent)?\.com/, (r) => r.abort());
@@ -237,4 +238,42 @@ test('solo Owner: il popup di Production non c\'è, né il pulsante; il backend 
   const prod = tokenFor(env, 'marco@example.com');
   expect(apiCall(env, prod, 'report.righe', { email: 'marco@example.com' }).error.code).toBe('FORBIDDEN');
   expect(apiCall(env, prod, 'utenti.list', {}).error.code).toBe('FORBIDDEN');
+});
+
+test('permesso «report»: un utente senza altri permessi vede lo Staff Work Report e scarica ore, ma non le Impostazioni', async ({ page }, info) => {
+  const env = await scenario(page);
+  const t = tokenFor(env, ADMIN);
+  dati(apiCall(env, t, 'utenti.save', { email: 'osp@example.com', nome: 'Ospite', ruolo: 'VIEWER', colore: 'verde', permessi_extra: ['report'] }));
+  dati(apiCall(env, t, 'utenti.save', { email: 'vito@example.com', nome: 'Vito Bruni', ruolo: 'VIEWER', colore: 'rosa' }));
+  // Vito, senza il permesso: niente icona e il link diretto lo rimanda indietro
+  await login(page, env, 'vito@example.com');
+  await expect(page.locator('a[href="#/report"]')).toHaveCount(0);
+  await page.goto('/#/report');
+  await expect(page.getByRole('heading', { name: 'Staff Work Report' })).toHaveCount(0);
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  // l'Ospite con il permesso
+  await page.goto('/');
+  await login(page, env, 'osp@example.com');
+  await expect(page.locator('a[href="#/report"]')).toBeVisible();
+  await expect(page.locator('a[href="#/impostazioni"]')).toHaveCount(0);
+  await page.locator('a[href="#/report"]').click();
+  await expect(page.getByRole('heading', { name: 'Staff Work Report' })).toBeVisible();
+  await expect(page.locator('table.rp tbody tr').first()).toBeVisible();
+  await page.screenshot({ path: `test-results/ore-ospite-report-${info.project.name}.png`, fullPage: true });
+  await page.locator('.rp-tec[data-email="marco@example.com"]').click();
+  await page.locator('[data-k="ore-persona"]').click();
+  const dlg = page.locator('dialog.sheet[open] .ore');
+  await expect(dlg).toContainText('Scarica ore · Marco Serra');
+  await expect(dlg.locator('.ore-riga')).toHaveCount(3);
+  await expect(dlg.locator('[data-k="ore-sel"]')).toHaveText('13,0');
+  const { file } = await scaricaFile(page, 'Scarica PDF', `ORE_Marco_Serra_${NOME_MESE}_${ANNO}.pdf`);
+  expect(execFileSync('head', ['-c', '4', file]).toString()).toBe('%PDF');
+  await scaricaFile(page, 'Scarica Excel', `ORE_Marco_Serra_${NOME_MESE}_${ANNO}.xlsx`);
+  await page.keyboard.press('Escape');
+  // l'esportazione mensile dello Staff Work Report funziona anche per lui
+  await scaricaFile(page, 'Esporta report mensile (.xlsx)', `STAFF_WORK_REPORT_${MESI_EN[Number(MESE.slice(5)) - 1]}_${ANNO}.xlsx`);
+  // niente popup di statistiche sui nomi (restano dell'Owner)
+  await expect(page.locator('.nm.has-stat')).toHaveCount(0);
+  await page.goto('/#/impostazioni');
+  await expect(page.getByRole('heading', { name: 'Impostazioni' })).toHaveCount(0);
 });

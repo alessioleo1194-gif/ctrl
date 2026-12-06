@@ -8,7 +8,8 @@
  * - VIEWER: vede e scarica, non modifica nulla.
  * Ogni utente (tranne il proprietario) può avere una scadenza: scade_il è l'ultimo giorno di accesso (ora italiana).
  * Permessi particolari (permessi_extra): eccezioni al ruolo, spente di default. tutti_documenti = vede documenti, file e note
- * di ogni evento anche senza assegnazione; carica = può caricare file; modifica = può modificare Plan e Material List.
+ * di ogni evento anche senza assegnazione; carica = può caricare file; modifica = può modificare Plan e Material List;
+ * report = vede lo Staff Work Report (ore di tutti i tecnici) e scarica PDF/Excel delle ore; non apre le Impostazioni.
  * Eliminare un utente non cancella la riga: eliminato = TRUE, non può entrare, sparisce da elenco ed eventi.
  * Dal giorno dopo l'accesso è rifiutato e le sessioni vengono chiuse. Una data non valida nel foglio vale "scaduto".
  * I valori vecchi nel foglio (ADMIN, COLLABORATORE, LETTURA) vengono letti come i nuovi: ADMIN diverso dal proprietario
@@ -18,7 +19,7 @@ var Users = (function () {
   /** Nome mostrato per il proprietario (così gli altri sanno chi è, non vedono "admin"). */
   var NOME_OWNER = 'Alessio Leo';
   var NOMI_GENERICI = ['', 'admin', 'owner', 'amministratore', 'administrator'];
-  var PERMESSI_EXTRA = ['tutti_documenti', 'carica', 'modifica'];
+  var PERMESSI_EXTRA = ['tutti_documenti', 'carica', 'modifica', 'report'];
 
   function adminEmail() { return Util.normEmail(Config.get('ADMIN_EMAIL', '')); }
 
@@ -84,7 +85,8 @@ var Users = (function () {
       creareEventi: admin,
       condividere: admin,
       cestinare: admin,
-      impostazioni: admin
+      impostazioni: admin,
+      report: admin || extra.indexOf('report') >= 0      // Staff Work Report e ore di ogni tecnico (PDF/Excel)
     };
   }
 
@@ -149,7 +151,7 @@ var Users = (function () {
     }).sort(function (a, b) { return a.email < b.email ? -1 : 1; });
   }
 
-  var ETICHETTE_EXTRA = { tutti_documenti: 'vede tutti i documenti', carica: 'carica file', modifica: 'modifica Plan e Material' };
+  var ETICHETTE_EXTRA = { tutti_documenti: 'vede tutti i documenti', carica: 'carica file', modifica: 'modifica Plan e Material', report: 'vede lo Staff Work Report e scarica le ore' };
 
   function elencoExtra_(v) {
     var l = String(v || '').split(',').filter(Boolean).map(function (x) { return ETICHETTE_EXTRA[x] || x; });
