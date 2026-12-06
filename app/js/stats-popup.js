@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { h, icon } from './ui.js';
+import { h, icon, toast } from './ui.js';
 import { store } from './app.js';
 import { monthLabel } from './format.js';
 
@@ -69,7 +69,8 @@ async function apri(ancora, persona) {
       h('dl', { class: 'sp-dl' },
         h('dt', {}, 'Giornate lavorate'), h('dd', { 'data-k': 'lavorate' }, String(s.giornate_lavorate)),
         h('dt', {}, 'Giornate future'), h('dd', { 'data-k': 'future' }, String(s.giornate_future)),
-        h('dt', {}, 'Ore lavorate'), h('dd', { 'data-k': 'ore' }, oreHM(s.ore_lavorate))));
+        h('dt', {}, 'Ore lavorate'), h('dd', { 'data-k': 'ore' }, oreHM(s.ore_lavorate))),
+      h('button', { class: 'btn', type: 'button', 'data-k': 'scarica-ore', onclick: async () => { chiudi(); try { (await import('./ore-dialog.js')).apriOre(persona); } catch { toast('Funzione non disponibile (sei offline?)', 'err'); } } }, icon('download'), 'Scarica ore…'));
     if (!sheet) posiziona(el, ancora);
   } catch (e) {
     if (mio === seq) corpo.replaceChildren(h('span', { class: 'help' }, 'Statistiche non disponibili'));

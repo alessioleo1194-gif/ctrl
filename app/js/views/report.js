@@ -4,6 +4,7 @@ import { store } from '../app.js';
 import { dataIt, today } from '../format.js';
 import { costruisciReport, nomeFileReport } from '../report-xlsx.js';
 import { oreHM } from '../stats-popup.js';
+import { apriOre } from '../ore-dialog.js';
 
 const MESI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 
@@ -118,6 +119,8 @@ export async function renderReport(main) {
     const btn = h('button', { class: 'btn primary', type: 'button', onclick: (e) => esporta(e.currentTarget) }, icon('download'), 'Esporta report mensile (.xlsx)');
     const perTec = dati.per_tecnico.map(x => h('button', { class: 'rp-tec' + (f.email === x.email ? ' on' : ''), type: 'button', 'data-email': x.email, onclick: () => { f.email = f.email === x.email ? '' : x.email; carica(); } },
       h('b', {}, x.nome), h('span', { class: 'mono' }, `${x.giornate} ${x.giornate === 1 ? 'giornata' : 'giornate'} · ${oreHM(x.ore)}`)));
+    const scelto = f.email ? (filtri?.tecnici || []).find(t => t.email === f.email) : null;
+    const btnOre = scelto ? h('button', { class: 'btn', type: 'button', 'data-k': 'ore-persona', onclick: () => apriOre({ email: scelto.email, nome: scelto.nome }, f.anno && f.mese ? { anno: f.anno, mese: f.mese } : null) }, icon('download'), 'Ore di ' + scelto.nome + '…') : null;
     const corpo = h('div', { class: 'rp-corpo' },
       h('div', { class: 'rp-tot card' }, h('div', { class: 'in' },
         h('div', { class: 'label' }, titoloPeriodo()),
@@ -135,7 +138,7 @@ export async function renderReport(main) {
     wrap.replaceChildren(
       h('div', { class: 'row', style: { justifyContent: 'space-between' } },
         h('h1', {}, 'Staff Work Report'),
-        h('div', { class: 'row' }, btn, h('a', { class: 'btn', href: '#/' }, icon('back'), 'Eventi'))),
+        h('div', { class: 'row' }, btnOre, btn, h('a', { class: 'btn', href: '#/' }, icon('back'), 'Eventi'))),
       barraFiltri(), corpo);
   }
 

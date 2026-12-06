@@ -1,4 +1,5 @@
 import { testoPdf } from './documento-dati.js';
+import { ore1, giornoDi, dataIt, intervalloSettimana } from './ore-persona.js';
 
 /**
  * PDF del Production Schedule con jsPDF + jspdf-autotable, copiati in app/vendor
@@ -126,4 +127,127 @@ export async function pdfBase64(d) {
   let s = '';
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
   return btoa(s);
+}
+
+/**
+ * PDF delle ore di una persona (stesso stile dei piani di produzione): numeri in alto, ore per settimana, dettaglio per settimana.
+ * d: { persona, periodoTesto, generato, righe, settimane, totali } (da preparaOre) · opz: sezioni e colonne scelte.
+ */
+export async function creaPdfOre(d, nome, opz, opzPdf = {}) {
+  const jsPDF = await carica();
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+  pdf.setProperties({ title: testoPdf(`Ore di lavoro · ${d.persona} · ${d.periodoTesto}`), creator: 'CTRL' });
+  const M = 15;
+  const W = pdf.internal.pageSize.getWidth();
+  const H = pdf.internal.pageSize.getHeight();
+  const UTILE = W - 2 * M;
+  let y = M + 5;
+
+  pdf.setFont('helvetica', 'bold').setFontSize(22).setTextColor(...BLU);
+  pdf.text(testoPdf('Riepilogo ore di lavoro'), M, y);
+  y += 9;
+  pdf.setFontSize(10).setTextColor(20, 20, 20);
+  [['Tecnico', d.persona], ['Periodo', d.periodoTesto], ['Criterio', 'ore pianificate dal load-in al load-out; un load-out dopo mezzanotte appartiene alla giornata di inizio'], ['Generato il', d.generato]].forEach(([k, v]) => {
+    const etichetta = testoPdf(k + ': ');
+    pdf.setFont('helvetica', 'bold');
+    const lw = pdf.getTextWidth(etichetta);
+    pdf.text(etichetta, M, y);
+    pdf.setFont('helvetica', 'normal');
+    const righe = pdf.splitTextToSize(testoPdf(v), UTILE - lw);
+    pdf.text(righe, M + lw, y);
+    y += 5.2 * righe.length;
+  });
+  y += 3;
+
+  const stile = {
+    theme: 'grid', margin: { left: M, right: M, bottom: M + 6 },
+    styles: { font: 'helvetica', fontSize: 9, cellPadding: 1.8, textColor: [20, 20, 20], lineColor: LINEA, lineWidth: 0.2, valign: 'top', overflow: 'linebreak' },
+    headStyles: { fillColor: BLU, textColor: [255, 255, 255], fontStyle: 'bold' }
+  };
+  const titolo = (t) => {
+    if (y > H - 40) { pdf.addPage(); y = M + 5; }
+    pdf.setFont('helvetica', 'bold').setFontSize(13).setTextColor(...BLU);
+    pdf.text(testoPdf(t), M, y);
+    y += 3;
+  };
+  const tot = (contenuto, extra = {}) => ({ content: testoPdf(contenuto), styles: { fillColor: AZZURRO, textColor: BLU, fontStyle: 'bold', ...extra } });
+  const t = d.totali;
+
+  if (opz.riepilogo) {
+    const celle = [[ore1(t.ore), 'ORE TOTALI'], [String(t.giornate), 'GIORNI LAVORATIVI'], [ore1(t.mediaGiorno), 'MEDIA ORE / GIORNO'], [ore1(t.mediaSettimana), 'MEDIA ORE / SETTIMANA']];
+    const cw = UTILE / 4;
+    pdf.setDrawColor(...LINEA).setLineWidth(0.2);
+    celle.forEach(([valore, etichetta], i) => {
+      const x = M + i * cw;
+      pdf.setFillColor(...AZZURRO).rect(x, y, cw, 19, 'FD');
+      pdf.setFont('helvetica', 'bold').setFontSize(18).setTextColor(...BLU);
+      pdf.text(testoPdf(valore), x + cw / 2, y + 10, { align: 'center' });
+      pdf.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(20, 20, 20);
+      pdf.text(testoPdf(etichetta), x + cw / 2, y + 16, { align: 'center' });
+    });
+    y += 19 + 6;
+  }
+
+  if (opz.settimane) {
+    const sett = d.settimane.filter(s => s.ore > 0);
+    titolo('Ore per settimana');
+    pdf.autoTable({
+      ...stile, startY: y + 1, head: [[testoPdf('Settimana'), testoPdf('Dal - al'), { content: testoPdf('Giornate'), styles: { halign: 'right' } }, { content: testoPdf('Ore'), styles: { halign: 'right' } }]],
+      body: [
+        ...sett.map(s => [`Sett. ${s.n}`, intervalloSettimana(s.lunedi, s.domenica), String(s.giornate), ore1(s.ore)].map(testoPdf)),
+        [tot('TOTALE'), tot(''), tot(String(t.giornate), { halign: 'right' }), tot(ore1(t.ore), { halign: 'right' })]
+      ],
+      columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' } }
+    });
+    y = pdf.lastAutoTable.finalY + 7;
+  }
+
+  if (opz.dettaglio) {
+    titolo('Dettaglio giornate');
+    const colonne = [['Data', 21], ['Giorno', 19], ['Evento', 0]];
+    if (opz.luogo) colonne.push(['Luogo', 32]);
+    colonne.push(['Load-in', 18], ['Load-out', 21], ['Ore', 15]);
+    if (opz.note) colonne.push(['Note', 30]);
+    colonne[2][1] = UTILE - colonne.reduce((a, c) => a + c[1], 0);
+    const idx = (n) => colonne.findIndex(c => c[0] === n);
+    const columnStyles = {};
+    colonne.forEach((c, i) => { columnStyles[i] = { cellWidth: c[1] }; });
+    columnStyles[idx('Load-in')].halign = 'center'; columnStyles[idx('Load-out')].halign = 'center'; columnStyles[idx('Ore')].halign = 'right';
+    const body = [];
+    d.settimane.forEach(s => {
+      const g = s.ore > 0 ? `${s.giornate} ${s.giornate === 1 ? 'giornata' : 'giornate'} - ${ore1(s.ore)} ore` : 'orario non impostato';
+      body.push([{ content: testoPdf(`SETTIMANA ${s.n} - ${intervalloSettimana(s.lunedi, s.domenica)} - ${g}`.toUpperCase()), colSpan: colonne.length, styles: { fillColor: AZZURRO, textColor: BLU, fontStyle: 'bold', halign: 'left' } }]);
+      s.righe.forEach(r => {
+        body.push(colonne.map(([n]) => {
+          switch (n) {
+            case 'Data': return dataIt(r.data);
+            case 'Giorno': return giornoDi(r.data);
+            case 'Evento': return r.evento;
+            case 'Luogo': return r.location || '-';
+            case 'Load-in': return r.ora_inizio || '-';
+            case 'Load-out': return r.ora_fine ? r.ora_fine + (r.dopo_mezzanotte ? ' (+1)' : '') : '-';
+            case 'Ore': return r.durata_min ? ore1(r.durata_min / 60) : '-';
+            default: return r.nota || '';
+          }
+        }).map(testoPdf));
+      });
+    });
+    body.push([{ ...tot('TOTALE'), colSpan: colonne.length - 1 }, tot(ore1(t.ore), { halign: 'right' })]);
+    pdf.autoTable({ ...stile, startY: y + 1, head: [colonne.map(c => ({ content: testoPdf(c[0]), styles: { halign: columnStyles[colonne.indexOf(c)].halign || 'left' } }))], body, columnStyles });
+    y = pdf.lastAutoTable.finalY + 4;
+    pdf.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...GRIGIO);
+    const nota = pdf.splitTextToSize(testoPdf('(+1) = il load-out è dopo la mezzanotte, nel giorno successivo. "-" = orario non impostato in CTRL: la giornata è elencata ma non conta nelle ore.'), UTILE);
+    if (y > H - 24) { pdf.addPage(); y = M + 5; }
+    pdf.text(nota, M, y);
+  }
+
+  const n = pdf.getNumberOfPages();
+  for (let i = 1; i <= n; i++) {
+    pdf.setPage(i);
+    pdf.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...GRIGIO);
+    pdf.text(testoPdf(`${d.persona} - ore di lavoro ${d.periodoTesto} - CTRL`), M, H - 8);
+    pdf.text(testoPdf(`Pagina ${i} di ${n}`), W - M, H - 8, { align: 'right' });
+  }
+  if (opzPdf.scarica !== false) pdf.save(nome);
+  return pdf;
 }
