@@ -22,9 +22,9 @@ function romeIso(day, hhmm) {
 
 function calendar() {
   return [
-    { id: 'a@google.com', title: 'Cantelmo: Maria Mazzotta', start: romeIso(isoDay(2), '21:00'), end: romeIso(isoDay(2), '23:30'), location: 'Officine Cantelmo, Lecce', description: 'Referente <b>Luca</b>', color: '6' },
+    { id: 'a@google.com', title: 'Teatro: Maria Mazzotta', start: romeIso(isoDay(2), '21:00'), end: romeIso(isoDay(2), '23:30'), location: 'Officine Teatro, Lecce', description: 'Referente <b>Luca</b>', color: '6' },
     { id: 'b@google.com', title: 'Convegno Museo Castromediano', allDay: true, start: isoDay(5), end: isoDay(8), description: 'Roberto - 393 000 0000' },
-    { id: 'c@google.com', title: 'Cantelmo: Swing night con un titolo molto lungo che deve andare a capo senza rompere la riga', allDay: true, start: isoDay(9), end: isoDay(10), location: 'Officine Cantelmo, Lecce' },
+    { id: 'c@google.com', title: 'Teatro: Swing night con un titolo molto lungo che deve andare a capo senza rompere la riga', allDay: true, start: isoDay(9), end: isoDay(10), location: 'Officine Teatro, Lecce' },
     { id: 'd@google.com', title: 'Evento passato', allDay: true, start: isoDay(-5), end: isoDay(-4) }
   ];
 }
@@ -69,7 +69,7 @@ test('accesso con codice, lista eventi dal Calendar, nessuno scroll orizzontale'
   await login(page, env);
   await expect(page.locator('.ev')).toHaveCount(5);   // il convegno di 3 giorni compare una volta per giornata
   await expect(page.getByText('Giorno 2 di 3')).toBeVisible();
-  await expect(page.getByText('Cantelmo: Maria Mazzotta')).toBeVisible();
+  await expect(page.getByText('Teatro: Maria Mazzotta')).toBeVisible();
   await expect(page.getByText('Evento passato')).toHaveCount(0);
   await page.getByRole('button', { name: 'Passati' }).click();
   await expect(page.getByText('Evento passato')).toBeVisible();
@@ -94,8 +94,8 @@ test('codice sbagliato mostra l\'errore e i tentativi rimasti', async ({ page })
 test('dettaglio evento, note di produzione salvate davvero nel database', async ({ page }, info) => {
   const env = await setup(page);
   await login(page, env);
-  await page.getByText('Cantelmo: Maria Mazzotta').click();
-  await expect(page.getByRole('heading', { name: 'Cantelmo: Maria Mazzotta' })).toBeVisible();
+  await page.getByText('Teatro: Maria Mazzotta').click();
+  await expect(page.getByRole('heading', { name: 'Teatro: Maria Mazzotta' })).toBeVisible();
   await expect(page.getByText('Referente Luca')).toBeVisible();
   const stripe = await page.locator('.detail-head').evaluate(el => getComputedStyle(el, '::before').backgroundColor);
   expect(stripe).toBe('rgb(217, 54, 54)');   // 0.16.0: colore per calendario (CoolClub PRODUZIONE = rosso), non più quello scelto nel Calendar
@@ -103,7 +103,7 @@ test('dettaglio evento, note di produzione salvate davvero nel database', async 
   await page.getByLabel('Note di produzione').fill('Carico alle 15, ingresso da via Libertini');
   await page.getByRole('button', { name: 'Salva note' }).click();
   await expect(page.getByText('Note salvate')).toBeVisible();
-  const row = env.getSS(env.state.props.DB_ID).getSheetByName('eventi').rows().find(r => r[3] === 'Cantelmo: Maria Mazzotta');
+  const row = env.getSS(env.state.props.DB_ID).getSheetByName('eventi').rows().find(r => r[3] === 'Teatro: Maria Mazzotta');
   expect(row[14]).toBe('Carico alle 15, ingresso da via Libertini');
   await noHorizontalScroll(page);
   await page.screenshot({ path: `test-results/evento-${info.project.name}.png`, fullPage: true });
@@ -197,7 +197,7 @@ test('utente in sola lettura: niente creazione, niente impostazioni, note non mo
   await page.reload();
   await page.getByText('Convegno Museo Castromediano').first().click();
   await expect(page.getByLabel('Note di produzione')).toHaveCount(0);
-  await expect(page.getByText('Cantelmo: Maria Mazzotta')).toHaveCount(0);
+  await expect(page.getByText('Teatro: Maria Mazzotta')).toHaveCount(0);
   await page.goto('/#/impostazioni');
   await expect(page.getByRole('heading', { name: 'Impostazioni' })).toHaveCount(0);
 });
@@ -206,7 +206,7 @@ test('sessione revocata: si torna all\'accesso', async ({ page }) => {
   const env = await setup(page);
   await login(page, env);
   env.getSS(env.state.props.DB_ID).getSheetByName('sessioni').data.splice(1);
-  await page.getByText('Cantelmo: Maria Mazzotta').click();
+  await page.getByText('Teatro: Maria Mazzotta').click();
   await expect(page.getByLabel('Email')).toBeVisible();
 });
 
@@ -220,8 +220,8 @@ test('tema scuro leggibile', async ({ page }, info) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   const env = await setup(page);
   await login(page, env);
-  await page.getByText('Cantelmo: Maria Mazzotta').click();
-  await expect(page.getByRole('heading', { name: 'Cantelmo: Maria Mazzotta' })).toBeVisible();
+  await page.getByText('Teatro: Maria Mazzotta').click();
+  await expect(page.getByRole('heading', { name: 'Teatro: Maria Mazzotta' })).toBeVisible();
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(bg).toBe('rgb(12, 14, 17)');
   await page.screenshot({ path: `test-results/scuro-${info.project.name}.png`, fullPage: true });
@@ -237,7 +237,7 @@ function tokenFor(env, email) {
 }
 const apiCall = (env, token, action, payload) => env.ctx.handleRequest(JSON.stringify({ action, token, payload }));
 
-async function openEvent(page, env, title = 'Cantelmo: Maria Mazzotta') {
+async function openEvent(page, env, title = 'Teatro: Maria Mazzotta') {
   await login(page, env);
   await page.getByText(title).first().click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
@@ -259,7 +259,7 @@ test('file allegati: carico un rider, scarico identico, rifiuto oltre 20 MB, tol
   expect(fs.readFileSync(await dl.path()).equals(content)).toBe(true);
   await box.getByLabel('Allega file a Scheda tecnica e rider').setInputFiles({ name: 'video.mov', mimeType: 'video/quicktime', buffer: Buffer.alloc(21 * 1024 * 1024) });
   await expect(box.getByText('video.mov: troppo grande (max 20 MB)')).toBeVisible();
-  if (info.project.name === 'desktop') await expect(page.locator('.ev', { hasText: 'Cantelmo: Maria Mazzotta' }).locator('.ind .scheda.on')).toHaveCount(1);
+  if (info.project.name === 'desktop') await expect(page.locator('.ev', { hasText: 'Teatro: Maria Mazzotta' }).locator('.ind .scheda.on')).toHaveCount(1);
   await box.getByRole('button', { name: 'Togli rider band.pdf' }).click();
   await box.getByRole('button', { name: 'Conferma: togli rider band.pdf' }).click();
   await expect(page.getByText('File spostato nel cestino di Drive')).toBeVisible();
@@ -283,7 +283,7 @@ const righeDoc = (env, tipo) => {
   const parti = ss.getSheetByName('documenti_parti').rows().slice(1).filter(r => r[1] === doc[0]).sort((a, b) => a[2] - b[2]);
   return JSON.parse(parti.map(r => r[3]).join(''));
 };
-const apriPlan = async (page, env, titolo = 'Cantelmo: Maria Mazzotta') => {
+const apriPlan = async (page, env, titolo = 'Teatro: Maria Mazzotta') => {
   await openEvent(page, env, titolo);
   await page.getByRole('button', { name: /Production Plan/ }).click();
   await expect(page.getByRole('heading', { name: 'Production Plan' })).toBeVisible();
@@ -301,8 +301,8 @@ test('Production Plan: si apre subito come foglio pronto, senza modali né pulsa
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /aggiungi/i })).toHaveCount(0);
   const dl = page.locator('dl.intestazione');
-  await expect(dl).toContainText('Cantelmo: Maria Mazzotta');
-  await expect(dl).toContainText('Officine Cantelmo');
+  await expect(dl).toContainText('Teatro: Maria Mazzotta');
+  await expect(dl).toContainText('Officine Teatro');
   await expect(dl).toContainText('Lecce');
   await expect(page.locator('.griglia').first().locator('tbody tr')).toHaveCount(8);                 // crew già pronta
   expect(await cella(page, 'Schedule', 'Time', 1).inputValue()).toBe('00:00');
@@ -359,7 +359,7 @@ test('Production Plan: incollo un blocco da Excel in un colpo; Show Start porta 
   await page.getByRole('button', { name: 'Generate PdP' }).click();
   const doc = page.locator('article.doc');
   await expect(doc.getByRole('heading', { name: 'Production Plan' })).toBeVisible();
-  await expect(doc).toContainText('Officine Cantelmo');
+  await expect(doc).toContainText('Officine Teatro');
   const bande = await doc.locator('.doc-banda').allTextContents();
   expect(bande).toEqual(['PRE SHOW', 'SHOW']);
   const ore = await doc.locator('table.prog tbody tr:not(.doc-banda) td:first-child').allTextContents();
@@ -377,12 +377,12 @@ test('Production Plan: incollo un blocco da Excel in un colpo; Show Start porta 
   await expect(page.locator('#toast')).toHaveText(/Testo copiato|Copia non riuscita/);
   // PDF scaricato con i dati veri
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download PDF' }).click()]);
-  expect(dl.suggestedFilename()).toBe(`Production Plan - Cantelmo Maria Mazzotta - ${isoDay(2)}.pdf`);
+  expect(dl.suggestedFilename()).toBe(`Production Plan - Teatro Maria Mazzotta - ${isoDay(2)}.pdf`);
   const fs = await import('node:fs');
   fs.copyFileSync(await dl.path(), `test-results/production-plan-${info.project.name}.pdf`);
   const pdf = fs.readFileSync(await dl.path()).toString('latin1');
   expect(pdf.startsWith('%PDF-')).toBe(true);
-  for (const t of ['Production Plan', 'Soundcheck', 'Bill Frisell Trio', 'Officine Cantelmo', 'PRE SHOW', 'Show Start']) expect(pdf, t).toContain(t);
+  for (const t of ['Production Plan', 'Soundcheck', 'Bill Frisell Trio', 'Officine Teatro', 'PRE SHOW', 'Show Start']) expect(pdf, t).toContain(t);
   // in stampa si vede solo il documento
   await page.emulateMedia({ media: 'print' });
   await expect(doc).toBeVisible();
@@ -445,13 +445,13 @@ test('Production Plan: più giornate, una scheda per tutto il festival, due even
   await salvato(page);
   await page.getByRole('link', { name: 'Event', exact: true }).click();
   await page.getByText('Festival: condividi con altri eventi').click();
-  await page.getByLabel('Collega un altro evento').selectOption({ label: isoDay(2) + ' · Cantelmo: Maria Mazzotta' });
+  await page.getByLabel('Collega un altro evento').selectOption({ label: isoDay(2) + ' · Teatro: Maria Mazzotta' });
   await expect(page.getByText(/Condivisi con:/)).toBeVisible();
   const j = righeDoc(env, 'plan');
   expect(j.giorni.map(g => g.righe.find(r => r.att)?.att)).toEqual(['Registrazione', 'Plenaria', undefined]);   // il documento nuovo ha solo le 3 giornate del convegno
   // dall'altro evento si apre lo stesso foglio
   await page.goto('/#/');
-  await page.getByText('Cantelmo: Maria Mazzotta').first().click();
+  await page.getByText('Teatro: Maria Mazzotta').first().click();
   await page.getByRole('link', { name: /Production Plan/ }).click();
   await expect(page.locator('dl.intestazione')).toContainText('Convegno Museo Castromediano');
   await expect(page.locator('.giorni .seg-b')).toHaveCount(4);                       // la data del nuovo evento si è aggiunta
@@ -518,14 +518,14 @@ test('rete che cade durante il salvataggio: riprova da solo, nessun dato perso n
 test('sola lettura: il Viewer non ha il foglio del piano e il server rifiuta salvataggio e apertura', async ({ page }) => {
   const env = await setup(page);
   const adm = tokenFor(env, ADMIN);
-  const evId = apiCall(env, adm, 'eventi.list', {}).data.find(e => e.titolo === 'Cantelmo: Maria Mazzotta').id;
+  const evId = apiCall(env, adm, 'eventi.list', {}).data.find(e => e.titolo === 'Teatro: Maria Mazzotta').id;
   const p = apiCall(env, adm, 'produzione.assicura', { evento_id: evId }).data;
   apiCall(env, adm, 'documento.salva', { produzione_id: p.id, tipo: 'plan', versione: '0', dati: { crew: [], giorni: [{ id: 'g1', data: isoDay(2), righe: [{ id: 'r1', sez: '', ora: '18:00', att: 'Doors Open', loc: '', note: '' }] }] } });
   apiCall(env, adm, 'utenti.save', { email: 'tecnico@example.com', nome: 'Tecnico', ruolo: 'VIEWER' });
   apiCall(env, adm, 'staff.gestisci', { evento_id: evId, azione: 'aggiungi', email: 'tecnico@example.com' });
   await login(page, env, 'tecnico@example.com');
   await page.goto('/#/e/' + evId);
-  await expect(page.getByRole('heading', { name: 'Cantelmo: Maria Mazzotta' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Teatro: Maria Mazzotta' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Production Plan/ })).toHaveCount(0);
   const t = tokenFor(env, 'tecnico@example.com');
   expect(apiCall(env, t, 'documento.salva', { produzione_id: p.id, tipo: 'plan', versione: '1', dati: { crew: [], giorni: [] } }).error.code).toBe('FORBIDDEN');
@@ -534,7 +534,7 @@ test('sola lettura: il Viewer non ha il foglio del piano e il server rifiuta sal
 
 // ---------------- Material List ----------------
 
-const apriMateriali = async (page, env, titolo = 'Cantelmo: Maria Mazzotta') => {
+const apriMateriali = async (page, env, titolo = 'Teatro: Maria Mazzotta') => {
   await openEvent(page, env, titolo);
   await page.getByRole('button', { name: /Material List/ }).click();
   await expect(page.getByRole('heading', { name: 'Material List' })).toBeVisible();
@@ -590,7 +590,7 @@ test('Material List: foglio già pronto, scrivo location e voci, incollo da Exce
   await expect(doc.locator('table').first().locator('tbody tr').first()).toContainText('12');
   await page.screenshot({ path: `test-results/materiali-documento-${info.project.name}.png`, fullPage: true });
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download PDF' }).click()]);
-  expect(dl.suggestedFilename()).toBe(`Material List - Cantelmo Maria Mazzotta - ${isoDay(2)}.pdf`);
+  expect(dl.suggestedFilename()).toBe(`Material List - Teatro Maria Mazzotta - ${isoDay(2)}.pdf`);
   const fs = await import('node:fs');
   fs.copyFileSync(await dl.path(), `test-results/material-list-${info.project.name}.pdf`);
   const pdf = fs.readFileSync(await dl.path()).toString('latin1');
@@ -656,22 +656,22 @@ test('Save Changes: salva il documento e archivia il PDF come file dell\'evento;
   // il salvataggio automatico salva il documento ma non il PDF: lo dice
   await expect(page.locator('.save-ind')).toHaveText(/Salvato alle .* PDF da aggiornare/, { timeout: 15000 });
   const adm = tokenFor(env, ADMIN);
-  const evId = apiCall(env, adm, 'eventi.list', {}).data.find(e => e.titolo.startsWith('Convegno') || e.titolo.startsWith('Cantelmo')).id;
+  const evId = apiCall(env, adm, 'eventi.list', {}).data.find(e => e.titolo.startsWith('Convegno') || e.titolo.startsWith('Teatro')).id;
   expect(apiCall(env, adm, 'eventi.get', { id: evId }).data.allegati.materiale).toHaveLength(0);
   await page.getByRole('button', { name: 'Save Changes' }).click();
   await expect(page.locator('.save-ind')).toHaveText("Salvato · PDF aggiornato nell'evento", { timeout: 20000 });
   const mat = apiCall(env, adm, 'eventi.get', { id: evId }).data.allegati.materiale;
   expect(mat).toHaveLength(1);
-  expect(mat[0].nome).toMatch(/^Material List - Cantelmo Maria Mazzotta - \d{4}-\d{2}-\d{2}\.pdf$/);
+  expect(mat[0].nome).toMatch(/^Material List - Teatro Maria Mazzotta - \d{4}-\d{2}-\d{2}\.pdf$/);
   const file = [...env.state.drive.files.values()].find(f => f.name === mat[0].nome && !f.trashed);
   expect(Buffer.from(file.bytes.map(b => (b + 256) % 256)).subarray(0, 5).toString()).toBe('%PDF-');
   await page.screenshot({ path: `test-results/pdf-salvato-${info.project.name}.png` });
   // l'icona del materiale si accende nell'elenco eventi (senza ricaricare)
   await page.getByRole('link', { name: 'Event', exact: true }).click();
   await page.getByRole('link', { name: 'CTRL, torna agli eventi' }).click();
-  if (info.project.name === 'desktop') await expect(page.locator('.ev', { hasText: 'Cantelmo: Maria Mazzotta' }).locator('.ind .materiale.on')).toHaveCount(1);
+  if (info.project.name === 'desktop') await expect(page.locator('.ev', { hasText: 'Teatro: Maria Mazzotta' }).locator('.ind .materiale.on')).toHaveCount(1);
   // seconda volta: sostituisce, non accumula
-  await page.locator('.ev', { hasText: 'Cantelmo: Maria Mazzotta' }).first().click();
+  await page.locator('.ev', { hasText: 'Teatro: Maria Mazzotta' }).first().click();
   await page.getByRole('button', { name: /Material List/ }).or(page.getByRole('link', { name: /Material List/ })).first().click();
   await expect(page.getByRole('heading', { name: 'Material List' })).toBeVisible();
   await page.getByLabel('Location · Item · riga 2').click();
@@ -826,7 +826,7 @@ test('accessi: Production e Viewer non vedono richieste né registro e le azioni
 // ---------------- Staff (Fase 3) ----------------
 
 const calendarioStaff = () => [
-  { id: 'a@google.com', title: 'Cantelmo: Maria Mazzotta', start: romeIso(isoDay(2), '21:00'), end: romeIso(isoDay(2), '23:30'), location: 'Officine Cantelmo, Lecce', description: 'Fonico Luca, referente Sara' },
+  { id: 'a@google.com', title: 'Teatro: Maria Mazzotta', start: romeIso(isoDay(2), '21:00'), end: romeIso(isoDay(2), '23:30'), location: 'Officine Teatro, Lecce', description: 'Fonico Luca, referente Sara' },
   { id: 'b@google.com', title: 'Convegno Museo Castromediano', allDay: true, start: isoDay(5), end: isoDay(8), description: 'Luci: Roberto' },
   { id: 'c@google.com', title: 'Swing night', allDay: true, start: isoDay(9), end: isoDay(10), description: 'Nessun nome' }
 ];
@@ -844,7 +844,7 @@ test('staff: proposte dal calendario, conferma dell\'Owner, nomi colorati sulle 
 
   // ---- Owner ----
   await login(page, env);
-  const cant = page.locator('.ev', { hasText: 'Cantelmo: Maria Mazzotta' });
+  const cant = page.locator('.ev', { hasText: 'Teatro: Maria Mazzotta' });
   await expect(cant.locator('.tag.warn')).toHaveText('1 da confermare');
   await expect(page.locator('.ev', { hasText: 'Swing night' }).locator('.names')).toContainText('nessuno staff');
   await cant.click();
@@ -872,21 +872,21 @@ test('staff: proposte dal calendario, conferma dell\'Owner, nomi colorati sulle 
   await noHorizontalScroll(page);
   await page.screenshot({ path: `test-results/staff-owner-${info.project.name}.png`, fullPage: true });
 
-  // ---- Production assegnato (Roberto: Cantelmo a mano, Convegno proposto) ----
+  // ---- Production assegnato (Roberto: Teatro a mano, Convegno proposto) ----
   const conv = apiCall(env, adm, 'eventi.list', {}).data.find(e => e.titolo.startsWith('Convegno')).id;
   apiCall(env, adm, 'staff.gestisci', { evento_id: conv, azione: 'conferma', email: 'roberto@example.com' });
   await esci(page);
   await login(page, env, 'roberto@example.com');
-  await expect(page.locator('.ev', { hasText: 'Cantelmo: Maria Mazzotta' }).locator('.nm.me')).toHaveText('Roberto');
-  await expect(page.locator('.ev', { hasText: 'Cantelmo: Maria Mazzotta' }).locator('.nm.pc-viola')).toHaveText('Luca');
+  await expect(page.locator('.ev', { hasText: 'Teatro: Maria Mazzotta' }).locator('.nm.me')).toHaveText('Roberto');
+  await expect(page.locator('.ev', { hasText: 'Teatro: Maria Mazzotta' }).locator('.nm.pc-viola')).toHaveText('Luca');
   await expect(page.locator('.ev .tag.warn')).toHaveCount(0);   // le proposte sono solo dell'Owner
   await expect(page.locator('.ev')).toHaveCount(5);
   await page.getByRole('button', { name: 'Solo i miei' }).click();
-  await expect(page.locator('.ev')).toHaveCount(4);   // Cantelmo (1 giornata) e il convegno (3 giornate)
+  await expect(page.locator('.ev')).toHaveCount(4);   // Teatro (1 giornata) e il convegno (3 giornate)
   await expect(page.locator('.ev', { hasText: 'Swing night' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Solo i miei' }).click();
   await expect(page.locator('.ev')).toHaveCount(5);
-  await page.locator('.ev', { hasText: 'Cantelmo: Maria Mazzotta' }).click();
+  await page.locator('.ev', { hasText: 'Teatro: Maria Mazzotta' }).click();
   await expect(page.getByLabel('Note di produzione')).toBeVisible();
   await expect(page.getByRole('button', { name: /Production Plan/ })).toBeVisible();
   await expect(page.locator('#riservato')).toHaveCount(0);
@@ -926,7 +926,7 @@ test('staff: alias e colore dell\'utente nelle Impostazioni, anche per le propos
 
   // "Sara" è nella descrizione dell'evento: nasce la proposta
   await page.getByRole('link', { name: 'Eventi', exact: true }).click();
-  await page.locator('.ev', { hasText: 'Cantelmo: Maria Mazzotta' }).click();
+  await page.locator('.ev', { hasText: 'Teatro: Maria Mazzotta' }).click();
   await expect(page.locator('#staff .staff-prop')).toContainText('Alessandra Rossi');
   await expect(page.locator('#staff .staff-prop mark')).toHaveText('Sara');
   await noHorizontalScroll(page);
@@ -1108,7 +1108,7 @@ test('telefono · Production Plan: elenco di righe e editor, compilo senza scorr
   expect(fs2.readFileSync(await dl.path()).subarray(0, 5).toString()).toBe('%PDF-');
 });
 
-async function apriPlan2(page, env, titolo = 'Cantelmo: Maria Mazzotta') {
+async function apriPlan2(page, env, titolo = 'Teatro: Maria Mazzotta') {
   await openEvent(page, env, titolo);
   await page.getByRole('button', { name: /Production Plan/ }).click();
   await expect(page.getByRole('heading', { name: 'Production Plan' })).toBeVisible();
@@ -1158,13 +1158,13 @@ test('Viewer assegnato: vede l\'evento e legge i file, ma non ha Production Plan
   const tok = tokenFor(env, ADMIN);
   apiCall(env, tok, 'utenti.save', { email: 'viewer@example.com', nome: 'Viola Viewer', ruolo: 'VIEWER' });
   const evs = apiCall(env, tok, 'eventi.list', {}).data;
-  const ev = evs.find(e => e.titolo.startsWith('Cantelmo: Maria'));
-  const ev2 = evs.find(e => e.titolo.startsWith('Cantelmo: Swing'));
+  const ev = evs.find(e => e.titolo.startsWith('Teatro: Maria'));
+  const ev2 = evs.find(e => e.titolo.startsWith('Teatro: Swing'));
   for (const e of [ev, ev2]) apiCall(env, tok, 'staff.gestisci', { evento_id: e.id, azione: 'aggiungi', email: 'viewer@example.com' });
   const pr = apiCall(env, tok, 'produzione.assicura', { evento_id: ev.id }).data;   // ev ha già una produzione, ev2 no
   apiCall(env, tok, 'allegati.carica', { evento_id: ev.id, sezione: 'scheda', nome: 'rider.pdf', mime: 'application/pdf', dati: Buffer.from('%PDF-1.4 x').toString('base64') });
   await login(page, env, 'viewer@example.com');
-  for (const [t, e] of [['Cantelmo: Maria Mazzotta', ev], ['Cantelmo: Swing night', ev2]]) {
+  for (const [t, e] of [['Teatro: Maria Mazzotta', ev], ['Teatro: Swing night', ev2]]) {
     await page.goto('/#/e/' + e.id);
     await expect(page.getByRole('heading', { name: t })).toBeVisible();
     await expect(page.getByText('File allegati')).toBeVisible();
@@ -1216,8 +1216,8 @@ test('telefono · misure: tocchi da 44 px e campi a 16 px nelle schermate princi
     await misure(page, `richiesta ${w}`);
     await login(page, env);
     await misure(page, `elenco ${w}`);
-    await page.getByText('Cantelmo: Maria Mazzotta').click();
-    await expect(page.getByRole('heading', { name: 'Cantelmo: Maria Mazzotta' })).toBeVisible();
+    await page.getByText('Teatro: Maria Mazzotta').click();
+    await expect(page.getByRole('heading', { name: 'Teatro: Maria Mazzotta' })).toBeVisible();
     await misure(page, `evento ${w}`);
     await page.getByRole('button', { name: /Production Plan/ }).or(page.getByRole('link', { name: /Production Plan/ })).first().click();
     await expect(page.locator('.righe-m').first()).toBeVisible();

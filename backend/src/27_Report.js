@@ -3,7 +3,8 @@
  *
  * Nessun archivio a parte: il report si legge dai turni (`turni`), una riga per tecnico e per giornata, quindi si
  * aggiorna da solo con assegnazioni, giornate e orari. Orari sempre PIANIFICATI (quelli effettivi si aggiungeranno dopo).
- * Gli eventi annullati restano nel report, segnalati, ma non entrano nei totali. Le giornate che finiscono dopo la
+ * Il report conta solo le giornate degli eventi visibili sul sito (attivi): un evento archiviato o eliminato è una data annullata
+ * o un tecnico che non ha lavorato, e non compare né conta (0.18.0). Gli eventi annullati restano nel report, segnalati, ma non entrano nei totali. Le giornate che finiscono dopo la
  * mezzanotte appartengono alla data di inizio e durano fino all'orario del giorno dopo.
  */
 var Report = (function () {
@@ -31,7 +32,8 @@ var Report = (function () {
       perEv[id].sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; })
         .forEach(function (g, i, l) { posizione[g.id] = { n: i + 1, di: l.length }; });
     });
-    return Turni.carica_().map(function (x) {
+    // solo ciò che si vede sul sito: eventi attivi (gli annullati dei dati vecchi restano segnalati); archiviati ed eliminati non esistono
+    return Turni.carica_().filter(function (x) { return Events.visibile(x.e) || x.e.stato === 'annullato'; }).map(function (x) {
       var nc = nomeCognome_(utenti[x.email], x.email);
       var pos = posizione[x.g.id] || { n: 1, di: 1 };
       var min = minutiDi_(x);

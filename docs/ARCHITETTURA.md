@@ -44,7 +44,7 @@ In alto compare il badge **TEST** quando si è sull'ambiente di prova.
 Tabelle in `backend/src/02_Schema.js`. Eventi:
 
 - `origine = calendar`: titolo, date, orari, luogo, descrizione e colore arrivano dal Calendar (aggiornati ogni ora).
-  Un evento sparito dal Calendar diventa `eliminato` (riga tenuta come promemoria, sparisce da elenco, sovrapposizioni e report) e non viene più ricreato; ricompare `attivo` solo se tornava dal Calendar. Gli `archiviati` non vengono toccati. L'Owner può eliminare un evento anche da CTRL (`eventi.elimina`): resta `eliminato`. `annullato` esiste solo nei dati vecchi (migrati a `eliminato` da `setupProduzione`).
+  Un evento sparito dal Calendar diventa `eliminato` (riga tenuta come promemoria, sparisce da elenco, sovrapposizioni e report) e non viene più ricreato né riattivato: **ciò che è eliminato non torna mai più** (0.18.0). Gli `archiviati` non vengono toccati. L'Owner può eliminare un evento anche da CTRL (`eventi.elimina`): resta `eliminato`. `annullato` esiste solo nei dati vecchi (migrati a `eliminato` da `setupProduzione`).
 - `origine = manuale`: creati dall'admin in CTRL, modificabili interamente.
 - Eventi ricorrenti: ogni occorrenza è un evento distinto (`cal_key = id@data`).
 - Il colore è quello dell'evento sul Calendar; se l'evento non ne ha uno, quello del calendario.
@@ -76,7 +76,7 @@ diversi", API `eventi.unisci|separa|diversi`, `separati` ricorda le scelte). Eve
 descrizione da Cantelmo; luogo e colore da CoolClub (luogo predefinito "Officine Cantelmo, Lecce"); sotto la descrizione Cantelmo la
 riga "— Da CoolClub PRODUZIONE —" e la descrizione CoolClub (nomi dello staff per le proposte). Orari Cantelmo = Load-in / Load-out:
 "load in" o "conv. tecnico" scritti nella descrizione, altrimenti l'inizio; la fine dell'evento o, se è tutto il giorno, "fine"
-nella descrizione; differenza tra inizio e load in in `orari_nota`. Annullato solo se sparisce da tutti i suoi calendari; se Cantelmo
+nella descrizione; differenza tra inizio e load in in `orari_nota`. Dalla 0.18.0 Cantelmo PRODUZIONE comanda per gli eventi di Cantelmo: un evento CoolClub che riguarda Cantelmo (titolo che inizia con Cantelmo o Mediateca, o luogo con Cantelmo, `CalendarSync.riguardaCantelmo`) entra solo se ha il corrispondente in Cantelmo PRODUZIONE (si legge prima Cantelmo; senza, è «saltato» e conteggiato in `sync_esito.saltati`); un evento che era in Cantelmo PRODUZIONE e ne sparisce viene eliminato anche se CoolClub lo ha ancora. Eliminato solo se sparisce da tutti i suoi calendari (o da Cantelmo, se ci era); se Cantelmo
 non si legge, i suoi eventi restano come sono e l'errore va in `sync_esito.cantelmo`. Le correzioni a mano vincono come prima,
 tranne quelle fatte prima che l'evento si unisse a Cantelmo: all'unione (`appenaUnitiCt`, `Giorni.usaCalendarioTutte`) lasciano il posto ai dati di Cantelmo (0.15.1).
 Lettura degli allegati in CTRL (`views/lettore.js`): PDF disegnati con pdf.js 4.10.38 (build legacy in `app/vendor`, caricato
@@ -106,6 +106,7 @@ turni, email e conflitti. I turni sono anche la base dello Staff Work Report (ne
 
 Staff Work Report (`27_Report.js`, `app/js/views/report.js`): `report.righe` (righe + totali + riepilogo per tecnico + valori per le tendine) e `report.statistiche`
 (numeri del popup sul nome: mese corrente, un conteggio per persona) leggono dai turni e richiedono `Users.require(user,'impostazioni')`, cioè solo Owner. Nessuna scrittura.
+Il report conta solo gli eventi visibili sul sito (attivi; gli annullati dei dati vecchi restano segnalati): archiviati ed eliminati non compaiono né contano, in nessun conteggio (0.18.0).
 Giornata "lavorata" = fine del turno passata (senza orari: dal giorno dopo); ore = ore pianificate dei turni conclusi; eventi annullati esclusi dai totali.
 L'Excel si costruisce nel browser (`app/js/xlsx.js`: ZIP senza compressione + XML, nessuna libreria; `report-xlsx.js`: i tre fogli con formule e valori già calcolati).
 Il popup (`app/js/stats-popup.js`) si aggancia a `nomeTag` solo se chi guarda è Owner: hover col mouse, tocco su touch (stopPropagation), bottom sheet sotto 700 px.

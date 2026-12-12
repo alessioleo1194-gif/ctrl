@@ -259,3 +259,62 @@ test('statistiche: gli eventi annullati e gli altri mesi non contano', () => {
   ok(call(env.ctx, 'sync.run', {}, env.token));   // sparito dal Calendar: tolto dal sito, fuori anche dai conteggi
   assert.deepEqual(stat(env, '2026-11-18T12:00').persone, [], 'eliminato: nessun conteggio');
 });
+
+test('0.18.0 · il report conta solo gli eventi visibili sul sito: archiviare o eliminare toglie le date, ripristinare le rimette', () => {
+  const env = boot();
+  utente(env, 'marco@example.com', 'Marco Serra');
+  utente(env, 'anna@example.com', 'Anna De Luca');
+  const a = evento(env, 'Concerto A', '2026-11-20', '2026-11-20', '21:00', '23:00');
+  const b = evento(env, 'Concerto B', '2026-11-21', '2026-11-21', '21:00', '23:30');
+  const c = evento(env, 'Concerto C', '2026-11-22', '2026-11-22', '20:00', '22:00');
+  for (const e of [a, b, c]) assegna(env, e, 'marco@example.com');
+  assegna(env, b, 'anna@example.com');
+  const adesso = '2026-11-30T12:00';
+  assert.deepEqual([report(env).righe.length, report(env).totali.ore], [4, 9]);
+  assert.equal(stat(env, adesso).persone.find(p => p.email === 'marco@example.com').giornate_lavorate, 3);
+
+  // archiviato: sparisce da righe, totali, riepilogo, tendina degli eventi, popup sui nomi
+  ok(call(env.ctx, 'eventi.stato', { id: b.id, stato: 'archiviato' }, env.token));
+  let r = report(env);
+  assert.deepEqual(r.righe.map(x => x.evento), ['Concerto A', 'Concerto C']);
+  assert.deepEqual([r.totali.giornate, r.totali.ore], [2, 4]);
+  assert.deepEqual(r.per_tecnico.map(t => [t.nome, t.giornate]), [['Marco Serra', 2]]);
+  assert.ok(!r.filtri.eventi.some(x => x.id === b.id), 'anche dalla tendina');
+  assert.ok(!r.filtri.tecnici.some(x => x.email === 'anna@example.com'), 'Anna non ha più nessuna giornata visibile');
+  assert.equal(report(env, { email: 'anna@example.com' }).righe.length, 0);
+  assert.equal(report(env, { evento_id: b.id }).righe.length, 0);
+  let st = stat(env, adesso);
+  assert.deepEqual(st.persone.map(p => [p.email, p.giornate_lavorate, p.ore_lavorate]), [['marco@example.com', 2, 4]]);
+
+  // ripristinato: le giornate tornano
+  ok(call(env.ctx, 'eventi.stato', { id: b.id, stato: 'attivo' }, env.token));
+  r = report(env);
+  assert.deepEqual([r.righe.length, r.totali.ore], [4, 9]);
+  assert.equal(stat(env, adesso).persone.find(p => p.email === 'anna@example.com').giornate_lavorate, 1);
+
+  // eliminato (dall'Owner dal sito): sparisce, e ripristinare lo stato non lo riporta
+  ok(call(env.ctx, 'eventi.elimina', { id: c.id }, env.token));
+  r = report(env);
+  assert.deepEqual(r.righe.map(x => x.evento), ['Concerto A', 'Concerto B', 'Concerto B']);
+  assert.equal(call(env.ctx, 'eventi.stato', { id: c.id, stato: 'attivo' }, env.token).ok, false);
+  assert.equal(report(env).righe.length, 3);
+  assert.equal(stat(env, adesso).persone.find(p => p.email === 'marco@example.com').giornate_lavorate, 2);
+});
+
+test('0.18.0 · un evento eliminato dal Calendar non compare mai nel report, nemmeno se ricompare sul Calendar', () => {
+  const dom = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date(Date.now() + n * 86400000));
+  const cal = [{ id: 'x@g', title: 'Serata', allDay: true, start: dom(5), end: dom(6), description: '' }];
+  const env = loadBackend({ adminEmail: ADMIN, calendarEvents: cal });
+  env.ctx.setupProduzione();
+  env.token = login(env);
+  utente(env, 'marco@example.com', 'Marco Serra');
+  assegna(env, ok(call(env.ctx, 'eventi.list', {}, env.token))[0], 'marco@example.com');
+  assert.equal(report(env).righe.length, 1);
+  env.state.calendar.events = [];
+  ok(call(env.ctx, 'sync.run', {}, env.token));
+  assert.equal(report(env).righe.length, 0, 'cancellato dal Calendar: quella data non esiste più');
+  env.state.calendar.events = cal;
+  ok(call(env.ctx, 'sync.run', {}, env.token));
+  assert.equal(report(env).righe.length, 0, 'ricomparso sul Calendar: resta dimenticato');
+  assert.equal(ok(call(env.ctx, 'eventi.list', {}, env.token)).length, 0);
+});

@@ -14,7 +14,7 @@ function isoDay(offset) {
 }
 
 const CAL = [
-  { id: 'a@google.com', title: 'Cantelmo: Malamore + Lumiero', start: isoDay(3) + 'T17:00:00Z', end: isoDay(3) + 'T22:00:00Z', location: 'Officine Cantelmo, Lecce' },
+  { id: 'a@google.com', title: 'Teatro: Malamore + Lumiero', start: isoDay(3) + 'T17:00:00Z', end: isoDay(3) + 'T22:00:00Z', location: 'Officine Teatro, Lecce' },
   { id: 'b@google.com', title: 'Festival · giorno 1', allDay: true, start: isoDay(10), end: isoDay(12), location: 'Castello Carlo V, Lecce' },
   { id: 'c@google.com', title: 'Festival · giorno 3', allDay: true, start: isoDay(12), end: isoDay(13) }
 ];
@@ -48,7 +48,7 @@ const rows = (env, name) => env.getSS(DB).getSheetByName(name).rows();
 
 
 const assegna = (env, titolo, ...emails) => emails.forEach(email => ok(call(env.ctx, 'staff.gestisci', { evento_id: env.ev(titolo).id, azione: 'aggiungi', email }, env.token)));
-const assicura = (env, titolo = 'Cantelmo') => ok(call(env.ctx, 'produzione.assicura', { evento_id: env.ev(titolo).id }, env.token));
+const assicura = (env, titolo = 'Teatro') => ok(call(env.ctx, 'produzione.assicura', { evento_id: env.ev(titolo).id }, env.token));
 const get = (env, pid, tipo, token = env.token) => call(env.ctx, 'documento.get', { produzione_id: pid, tipo }, token);
 const salvaDoc = (env, pid, tipo, versione, dati, token = env.token) => call(env.ctx, 'documento.salva', { produzione_id: pid, tipo, versione, dati }, token);
 
@@ -65,9 +65,9 @@ test('assicura crea la produzione una sola volta, senza giornate né spazi inven
   const a = assicura(env), b = assicura(env);
   assert.equal(a.id, b.id);
   assert.equal(rows(env, 'progetti').length, 2); // intestazione + 1
-  assert.equal(a.nome, 'Cantelmo: Malamore + Lumiero');
+  assert.equal(a.nome, 'Teatro: Malamore + Lumiero');
   assert.deepEqual(a.documenti, { plan: null, materiali: null });
-  assert.equal(ok(call(env.ctx, 'eventi.get', { id: env.ev('Cantelmo').id }, env.token)).produzione.id, a.id);
+  assert.equal(ok(call(env.ctx, 'eventi.get', { id: env.ev('Teatro').id }, env.token)).produzione.id, a.id);
 });
 
 test('documento nuovo: get vuoto, salva, rilegge identico e la versione sale', () => {
@@ -76,7 +76,7 @@ test('documento nuovo: get vuoto, salva, rilegge identico e la versione sale', (
   const v0 = ok(get(env, p.id, 'plan'));
   assert.equal(v0.dati, null);
   assert.equal(v0.versione, '0');
-  assert.equal(v0.eventi[0].luogo, 'Officine Cantelmo, Lecce');
+  assert.equal(v0.eventi[0].luogo, 'Officine Teatro, Lecce');
   assert.ok(v0.catalogo_attivita.includes('Soundcheck'));
   const s = ok(salvaDoc(env, p.id, 'plan', '0', PLAN()));
   assert.equal(s.conflitto, false);
@@ -86,7 +86,7 @@ test('documento nuovo: get vuoto, salva, rilegge identico e la versione sale', (
   assert.equal(r.dati.crew[0].nome, 'Mario Rossi');
   assert.equal(r.dati.giorni[0].righe[1].att, 'Show Start');
   assert.equal(ok(salvaDoc(env, p.id, 'plan', '1', r.dati)).versione, '2');
-  assert.equal(ok(call(env.ctx, 'eventi.get', { id: env.ev('Cantelmo').id }, env.token)).produzione.documenti.plan.versione, '2');
+  assert.equal(ok(call(env.ctx, 'eventi.get', { id: env.ev('Teatro').id }, env.token)).produzione.documenti.plan.versione, '2');
 });
 
 test('conflitto: una versione vecchia non scrive e restituisce il documento attuale come dato', () => {
@@ -106,11 +106,11 @@ test('permessi: il Viewer non apre, non salva e non crea Plan e Material List; c
   const p = assicura(env);
   ok(salvaDoc(env, p.id, 'plan', '0', PLAN()));
   const lett = utente(env, 'tecnico@example.com', 'VIEWER');
-  assegna(env, 'Cantelmo', 'tecnico@example.com');
+  assegna(env, 'Teatro', 'tecnico@example.com');
   for (const tipo of ['plan', 'materiali']) assert.equal(get(env, p.id, tipo, lett).error.code, 'FORBIDDEN');
   assert.equal(salvaDoc(env, p.id, 'plan', '1', PLAN(), lett).error.code, 'FORBIDDEN');
   assert.equal(call(env.ctx, 'produzione.assicura', { evento_id: env.ev('Festival').id }, lett).error.code, 'FORBIDDEN');
-  assert.equal(call(env.ctx, 'produzione.assicura', { evento_id: env.ev('Cantelmo').id }, lett).error.code, 'FORBIDDEN');
+  assert.equal(call(env.ctx, 'produzione.assicura', { evento_id: env.ev('Teatro').id }, lett).error.code, 'FORBIDDEN');
   // il permesso particolare "modifica" riapre il documento
   ok(call(env.ctx, 'utenti.save', { email: 'tecnico@example.com', nome: 'Tecnico', ruolo: 'VIEWER', permessi_extra: ['modifica'] }, env.token));
   assert.equal(ok(get(env, p.id, 'plan', lett)).permessi.modificare, true);
@@ -170,8 +170,8 @@ test('festival: collegando un secondo evento i documenti sono condivisi; scolleg
   assert.equal(g3.produzione.id, p.id);
   assert.equal(ok(get(env, p.id, 'plan')).eventi.length, 2);
   assert.equal(call(env.ctx, 'produzione.collega', { id: p.id, evento_id: env.ev('Festival · giorno 3').id }, env.token).ok, true);
-  const altra = assicura(env, 'Cantelmo');
-  assert.equal(call(env.ctx, 'produzione.collega', { id: p.id, evento_id: env.ev('Cantelmo').id }, env.token).ok, false);
+  const altra = assicura(env, 'Teatro');
+  assert.equal(call(env.ctx, 'produzione.collega', { id: p.id, evento_id: env.ev('Teatro').id }, env.token).ok, false);
   assert.ok(altra.id !== p.id);
   ok(call(env.ctx, 'produzione.scollega', { id: p.id, evento_id: env.ev('Festival · giorno 3').id }, env.token));
   assert.equal(ok(get(env, p.id, 'plan')).eventi.length, 1);
@@ -180,7 +180,7 @@ test('festival: collegando un secondo evento i documenti sono condivisi; scolleg
 
 test('suggerimenti: nomi della crew e materiali già usati in altre produzioni, senza doppioni', () => {
   const env = boot();
-  const a = assicura(env, 'Cantelmo'), b = assicura(env, 'Festival · giorno 1');
+  const a = assicura(env, 'Teatro'), b = assicura(env, 'Festival · giorno 1');
   ok(salvaDoc(env, a.id, 'plan', '0', PLAN()));
   ok(salvaDoc(env, a.id, 'materiali', '0', { sezioni: [{ id: 's', nome: 'FOH', righe: [
     { id: 'a', voce: 'Laptop', qta: '2', unita: 'pcs', note: 'Playback' }, { id: 'b', voce: 'laptop', qta: '1', unita: 'pcs' }] }] }));
@@ -203,32 +203,32 @@ test('storico: il salvataggio di un documento è registrato con chi e quando', (
 // ---------- PDF archiviato come file dell'evento ----------
 const PDF_B64 = (testo = 'uno') => Buffer.from('%PDF-1.4\n' + testo).toString('base64');
 const salvaPdf = (env, pid, tipo, nome, dati = PDF_B64(), token = env.token) => call(env.ctx, 'documento.pdf', { produzione_id: pid, tipo, nome, dati }, token);
-const NOME_P = (d = '2026-11-20') => `Production Plan - Cantelmo - ${d}.pdf`;
+const NOME_P = (d = '2026-11-20') => `Production Plan - Teatro - ${d}.pdf`;
 
 test('PDF: viene salvato come file dell\'evento, accende l\'indicatore e si scarica identico', () => {
   const env = boot();
   const p = assicura(env);
-  const prima = ok(call(env.ctx, 'eventi.list', {}, env.token)).find(e => e.id === env.ev('Cantelmo').id);
+  const prima = ok(call(env.ctx, 'eventi.list', {}, env.token)).find(e => e.id === env.ev('Teatro').id);
   assert.deepEqual(prima.stato_doc, { piano: false, materiale: false, scheda: false });
   ok(salvaDoc(env, p.id, 'plan', '0', PLAN()));
   ok(salvaPdf(env, p.id, 'plan', NOME_P()));
-  const dopo = ok(call(env.ctx, 'eventi.list', {}, env.token)).find(e => e.id === env.ev('Cantelmo').id);
+  const dopo = ok(call(env.ctx, 'eventi.list', {}, env.token)).find(e => e.id === env.ev('Teatro').id);
   assert.deepEqual(dopo.stato_doc, { piano: true, materiale: false, scheda: false });
-  const ev = ok(call(env.ctx, 'eventi.get', { id: env.ev('Cantelmo').id }, env.token));
+  const ev = ok(call(env.ctx, 'eventi.get', { id: env.ev('Teatro').id }, env.token));
   assert.equal(ev.allegati.piano.length, 1);
   assert.equal(ev.allegati.piano[0].nome, NOME_P());
   const f = ok(call(env.ctx, 'allegati.scarica', { id: ev.allegati.piano[0].id }, env.token));
   assert.equal(Buffer.from(f.dati, 'base64').toString(), '%PDF-1.4\nuno');
   // il Material List va nella sezione materiale
-  ok(salvaPdf(env, p.id, 'materiali', 'Material List - Cantelmo - 2026-11-20.pdf'));
-  const ev2 = ok(call(env.ctx, 'eventi.get', { id: env.ev('Cantelmo').id }, env.token));
+  ok(salvaPdf(env, p.id, 'materiali', 'Material List - Teatro - 2026-11-20.pdf'));
+  const ev2 = ok(call(env.ctx, 'eventi.get', { id: env.ev('Teatro').id }, env.token));
   assert.equal(ev2.allegati.materiale.length, 1);
 });
 
 test('PDF: un nuovo salvataggio sostituisce il precedente (uno solo visibile), il vecchio va nel cestino di Drive; altri file restano', () => {
   const env = boot();
   const p = assicura(env);
-  const eid = env.ev('Cantelmo').id;
+  const eid = env.ev('Teatro').id;
   ok(call(env.ctx, 'allegati.carica', { evento_id: eid, sezione: 'piano', nome: 'rider-band.pdf', mime: 'application/pdf', dati: PDF_B64('rider') }, env.token));
   ok(salvaPdf(env, p.id, 'plan', NOME_P(), PDF_B64('v1')));
   ok(salvaPdf(env, p.id, 'plan', NOME_P(), PDF_B64('v2')));

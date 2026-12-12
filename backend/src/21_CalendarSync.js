@@ -20,6 +20,11 @@
  *   sue chiavi, così non si ricrea né si duplica). Se ricompare sul Calendar con la stessa chiave e l'aveva tolto la sincronizzazione,
  *   torna attivo; se l'ha eliminato l'Owner dal sito resta eliminato. Se un calendario non si riesce a leggere, o torna vuoto pur avendo
  *   molti eventi attivi (lettura sospetta), i suoi eventi restano come sono e l'errore va nello stato della sincronizzazione.
+ * - Cantelmo PRODUZIONE comanda per gli eventi di Cantelmo (0.18.0): un evento di CoolClub PRODUZIONE che riguarda Cantelmo
+ *   (titolo che inizia con "Cantelmo" o "Mediateca", oppure luogo con "Cantelmo") entra in CTRL solo se ha il suo corrispondente in
+ *   Cantelmo PRODUZIONE; senza, non si crea e si conta tra i "saltati". Un evento che era in Cantelmo PRODUZIONE e ne sparisce
+ *   viene tolto dal sito anche se resta in CoolClub PRODUZIONE. Si legge prima Cantelmo, poi CoolClub.
+ * - Ciò che è "eliminato" non torna mai più: né dalla sincronizzazione né perché ricompare sul Calendar.
  * - Eventi manuali non vengono mai toccati.
  */
 var CalendarSync = (function () {
@@ -99,6 +104,11 @@ var CalendarSync = (function () {
       f.ora_inizio = loadIn;
     }
     return f;
+  }
+
+  /** Un evento di CoolClub PRODUZIONE "riguarda Cantelmo": titolo che inizia con Cantelmo o Mediateca, oppure luogo con Cantelmo. */
+  function riguardaCantelmo(f) {
+    return /^\s*(cantelmo|mediateca)\b/i.test(String(f && f.titolo || '')) || /cantelmo/i.test(String(f && f.luogo || ''));
   }
 
   /* ── somiglianza dei titoli ─────────────────────────────────────────────────────────────────────── */
@@ -182,7 +192,7 @@ var CalendarSync = (function () {
 
     return Db.withLock(function () {
       var stamp = Util.nowIso();
-      var res = { creati: 0, aggiornati: 0, rimossi: 0, riattivati: 0, uniti: 0, letti: ccEv.length,
+      var res = { creati: 0, aggiornati: 0, rimossi: 0, riattivati: 0, uniti: 0, saltati: 0, letti: ccEv.length,
         cantelmo: ctCal.letto ? { letti: ctEv.length } : { errore: ctCal.errore } };
       var ccByKey = {}, ctByKey = {};
       ccEv.forEach(function (x) { ccByKey[x.key] = x.f; });
@@ -242,7 +252,9 @@ var CalendarSync = (function () {
       }
 
       /** Evento visto per la prima volta: si aggancia all'evento dell'altro calendario se l'abbinamento è sicuro e unico. */
-      function primaVolta(lato, key, f) {
+      function primaVolta(lato, key, f, soloAbbinato) {
+        // un evento CoolClub che riguarda Cantelmo entra solo con il suo corrispondente in Cantelmo PRODUZIONE (che deve essere letto bene)
+        if (soloAbbinato && !cantelmoNoto) { res.saltati++; return; }
         var c = candidati(f, key, lato, null);
         // stesso giorno e un solo candidato abbastanza simile → è lo stesso evento; con più candidati si unisce solo se uno è nettamente il migliore
         var unico = c.length === 1 || (c.length > 1 && c[0].s >= SICURO && c[1].s < SICURO);
@@ -259,11 +271,14 @@ var CalendarSync = (function () {
           res.uniti++;
           return;
         }
+        if (soloAbbinato) { res.saltati++; return; }
         crea(lato, key, f);   // il possibile doppione si calcola qui sotto, per tutte le righe
       }
 
-      ccEv.forEach(function (x) { if (!perCc[x.key]) primaVolta('cc', x.key, x.f); });
+      // prima Cantelmo PRODUZIONE (crea i suoi eventi), poi CoolClub: così un evento CoolClub di Cantelmo trova il suo corrispondente
+      var cantelmoNoto = ctCal.letto && !ctSospetto;
       ctEv.forEach(function (x) { if (!perCt[x.key]) primaVolta('ct', x.key, x.f); });
+      ccEv.forEach(function (x) { if (!perCc[x.key]) primaVolta('cc', x.key, x.f, riguardaCantelmo(x.f)); });
 
       // aggiornamento di ogni evento del Calendar
       righe.slice().forEach(function (row) {
@@ -272,7 +287,9 @@ var CalendarSync = (function () {
         // una fonte non letta (o letta vuota in modo sospetto): i suoi dati restano come sono
         var ctIgnoto = !!row.cal_key_cantelmo && (!ctCal.letto || ctSospetto);
         var ccSospetto = !!row.cal_key && ccIgnoto;
-        var presente = !!cc || !!ct || ctIgnoto || ccSospetto;
+        // Cantelmo PRODUZIONE comanda: un evento che era anche lì e non c'è più non serve più, anche se CoolClub PRODUZIONE lo ha ancora
+        var ctPersa = !!row.cal_key_cantelmo && !ct && !ctIgnoto;
+        var presente = (!!cc && !ctPersa) || !!ct || ctIgnoto || ccSospetto;
         if (!presente) {
           if (row.stato !== 'attivo' || row.data < fromIso || row.data > toIso) return;   // fuori finestra o già tolto: resta com'è
           Db.update('eventi', 'id', row.id, { stato: 'eliminato', aggiornato_il: stamp, aggiornato_da: 'calendar', sync_il: stamp });
@@ -281,8 +298,8 @@ var CalendarSync = (function () {
           return;
         }
         if (ctIgnoto || ccSospetto) return;
-        // tolto dal sito: lo riporta solo la sincronizzazione che l'aveva tolto (evento tornato sul Calendar), mai l'Owner
-        if (row.stato === 'eliminato' && row.aggiornato_da !== 'calendar') return;
+        // tolto dal sito: non torna mai più (né perché l'evento ricompare sul Calendar)
+        if (row.stato === 'eliminato') return;
         var f = unisci(cc, ct);
         var patch = Events.patchSync(row, f);   // i dati corretti a mano in CTRL non si toccano
         var fonti = (cc ? 'coolclub' : '') + (cc && ct ? '+' : '') + (ct ? 'cantelmo' : '');
@@ -291,7 +308,7 @@ var CalendarSync = (function () {
           patch.fonti = fonti;
         }
         if ((row.orari_nota || '') !== f.orari_nota) patch.orari_nota = f.orari_nota;
-        var reactivate = row.stato === 'annullato' || row.stato === 'eliminato';
+        var reactivate = row.stato === 'annullato';   // dati vecchi: l'eliminato non si riattiva mai
         if (reactivate) patch.stato = 'attivo';
         var rigaFinale = row;
         if (Object.keys(patch).length) {
@@ -337,5 +354,5 @@ var CalendarSync = (function () {
     });
   }
 
-  return { run: run, EVENT_COLORS: EVENT_COLORS, somiglianza: somiglianza, oraScritta: oraScritta, SEPARATORE_CC: SEPARATORE_CC, LUOGO_CANTELMO: LUOGO_CANTELMO };
+  return { run: run, riguardaCantelmo: riguardaCantelmo, EVENT_COLORS: EVENT_COLORS, somiglianza: somiglianza, oraScritta: oraScritta, SEPARATORE_CC: SEPARATORE_CC, LUOGO_CANTELMO: LUOGO_CANTELMO };
 })();

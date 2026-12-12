@@ -340,7 +340,7 @@ function syncCard(settings) {
   const show = (s) => {
     const e = s.sync?.esito ? safeJson(s.sync.esito) : null;
     info.textContent = s.sync?.ultimo
-      ? `Ultima sincronizzazione: ${stamp(s.sync.ultimo)}` + (e && !e.errore ? ` · ${e.creati} nuovi, ${e.aggiornati} aggiornati, ${e.rimossi ?? e.annullati ?? 0} tolti` + (e.uniti ? `, ${e.uniti} uniti` : '') + (e.doppioni ? ` · ${e.doppioni} possibili doppioni da controllare` : '') : e?.errore ? ` · errore: ${e.errore}` : '')
+      ? `Ultima sincronizzazione: ${stamp(s.sync.ultimo)}` + (e && !e.errore ? ` · ${e.creati} nuovi, ${e.aggiornati} aggiornati, ${e.rimossi ?? e.annullati ?? 0} tolti` + (e.uniti ? `, ${e.uniti} uniti` : '') + (e.saltati ? `, ${e.saltati} di Cantelmo saltati (non sono in Cantelmo PRODUZIONE)` : '') + (e.doppioni ? ` · ${e.doppioni} possibili doppioni da controllare` : '') : e?.errore ? ` · errore: ${e.errore}` : '')
         + (e?.cantelmo?.errore ? ` · Cantelmo PRODUZIONE: ${e.cantelmo.errore}` : '') + (e?.avviso ? ` · ⚠ ${e.avviso}` : '')
       : 'Nessuna sincronizzazione ancora eseguita.';
   };
@@ -349,7 +349,7 @@ function syncCard(settings) {
     btn.disabled = true; btn.textContent = 'Sincronizzazione…';
     try {
       const r = await api('sync.run', {});
-      toast(`Calendar: ${r.creati} nuovi, ${r.aggiornati} aggiornati, ${r.rimossi ?? r.annullati ?? 0} tolti` + (r.uniti ? `, ${r.uniti} uniti` : '') + (r.cantelmo?.errore ? ` · ${r.cantelmo.errore}` : '') + (r.avviso ? ` · ⚠ ${r.avviso}` : ''), r.cantelmo?.errore || r.avviso ? 'err' : undefined);
+      toast(`Calendar: ${r.creati} nuovi, ${r.aggiornati} aggiornati, ${r.rimossi ?? r.annullati ?? 0} tolti` + (r.uniti ? `, ${r.uniti} uniti` : '') + (r.saltati ? `, ${r.saltati} di Cantelmo saltati` : '') + (r.cantelmo?.errore ? ` · ${r.cantelmo.errore}` : '') + (r.avviso ? ` · ⚠ ${r.avviso}` : ''), r.cantelmo?.errore || r.avviso ? 'err' : undefined);
       store.settings = await api('impostazioni.get', {});
       show(store.settings);
       await loadEvents(true);
@@ -359,7 +359,7 @@ function syncCard(settings) {
   return h('section', { class: 'card' },
     h('header', {}, h('span', { class: 'label' }, 'Google Calendar'), btn),
     h('div', { class: 'in', style: { display: 'grid', gap: '6px' } }, info,
-      h('p', { class: 'help' }, 'La sincronizzazione automatica legge ogni ora i calendari "CoolClub PRODUZIONE" e "Cantelmo PRODUZIONE" (solo lettura), da 30 giorni fa a un anno avanti. Lo stesso evento nei due calendari diventa un solo evento con i dati di Cantelmo PRODUZIONE.')));
+      h('p', { class: 'help' }, 'La sincronizzazione automatica legge ogni ora i calendari "CoolClub PRODUZIONE" e "Cantelmo PRODUZIONE" (solo lettura), da 30 giorni fa a un anno avanti. Lo stesso evento nei due calendari diventa un solo evento con i dati di Cantelmo PRODUZIONE. Gli eventi di Cantelmo entrano solo se sono in Cantelmo PRODUZIONE; ciò che viene eliminato non torna più.')));
 }
 
 function themeCard() {

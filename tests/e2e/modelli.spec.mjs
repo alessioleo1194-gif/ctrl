@@ -21,9 +21,9 @@ function romeIso(day, hhmm) {
 
 function calendar() {
   return [
-    { id: 'a@google.com', title: 'Cantelmo: Maria Mazzotta', start: romeIso(isoDay(2), '21:00'), end: romeIso(isoDay(2), '23:30'), location: 'Officine Cantelmo, Lecce', description: 'Referente <b>Luca</b>', color: '6' },
+    { id: 'a@google.com', title: 'Teatro: Maria Mazzotta', start: romeIso(isoDay(2), '21:00'), end: romeIso(isoDay(2), '23:30'), location: 'Officine Teatro, Lecce', description: 'Referente <b>Luca</b>', color: '6' },
     { id: 'b@google.com', title: 'Convegno Museo Castromediano', allDay: true, start: isoDay(5), end: isoDay(8), description: 'Roberto - 393 000 0000' },
-    { id: 'c@google.com', title: 'Cantelmo: Swing night con un titolo molto lungo che deve andare a capo senza rompere la riga', allDay: true, start: isoDay(9), end: isoDay(10), location: 'Officine Cantelmo, Lecce' },
+    { id: 'c@google.com', title: 'Teatro: Swing night con un titolo molto lungo che deve andare a capo senza rompere la riga', allDay: true, start: isoDay(9), end: isoDay(10), location: 'Officine Teatro, Lecce' },
     { id: 'd@google.com', title: 'Evento passato', allDay: true, start: isoDay(-5), end: isoDay(-4) }
   ];
 }
@@ -66,7 +66,7 @@ function tokenFor(env, email) {
 }
 const apiCall = (env, token, action, payload) => env.ctx.handleRequest(JSON.stringify({ action, token, payload }));
 
-async function openEvent(page, env, title = 'Cantelmo: Maria Mazzotta') {
+async function openEvent(page, env, title = 'Teatro: Maria Mazzotta') {
   await login(page, env);
   await page.getByText(title).first().click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
@@ -82,8 +82,8 @@ const LISTA_A = { sezioni: [{ id: 's1', nome: 'MAIN STAGE', righe: [
 function prepara(env) {
   const adm = tokenFor(env, ADMIN);
   const evs = apiCall(env, adm, 'eventi.list', {}).data;
-  const a = evs.find(e => e.titolo === 'Cantelmo: Maria Mazzotta');
-  const b = evs.find(e => e.titolo.startsWith('Cantelmo: Swing'));
+  const a = evs.find(e => e.titolo === 'Teatro: Maria Mazzotta');
+  const b = evs.find(e => e.titolo.startsWith('Teatro: Swing'));
   const pa = apiCall(env, adm, 'produzione.assicura', { evento_id: a.id }).data;
   const pb = apiCall(env, adm, 'produzione.assicura', { evento_id: b.id }).data;
   expect(apiCall(env, adm, 'documento.salva', { produzione_id: pa.id, tipo: 'materiali', versione: '0', dati: LISTA_A }).ok).toBe(true);
@@ -101,11 +101,11 @@ test('Parti da…: una lista di un evento passato riempie il foglio vuoto, senza
   await page.getByRole('button', { name: 'Parti da…' }).click();
   const dlg = page.locator('dialog[open]');
   await expect(dlg.getByText('Nessun modello')).toBeVisible();
-  await dlg.getByRole('button', { name: /Cantelmo: Maria Mazzotta/ }).click();
+  await dlg.getByRole('button', { name: /Teatro: Maria Mazzotta/ }).click();
   await expect(dlg).toContainText('Il foglio è vuoto: lo riempio con 4 voci');
   await page.screenshot({ path: `test-results/modelli-parti-da-${info.project.name}.png` });
   await dlg.getByRole('button', { name: 'Usa' }).click();
-  await expect(page.getByText('4 voci aggiunte da «Cantelmo: Maria Mazzotta»')).toBeVisible();
+  await expect(page.getByText('4 voci aggiunte da «Teatro: Maria Mazzotta»')).toBeVisible();
   await expect.poll(() => voci(doc(env, adm, pb.id, 'materiali')), { timeout: 15000 }).toEqual(['MAIN STAGE / Cassa attiva 12"', 'MAIN STAGE / Monitor wedge', 'MAIN STAGE / Stage box 16/4', 'BACKLINE / Amplificatore basso']);
   expect(doc(env, adm, pb.id, 'materiali').dati.sezioni[0].righe.some(r => r.preso)).toBe(false);
   // con lo stato "PDF da aggiornare" e i pulsanti in più la pagina resta larga quanto lo schermo (sul telefono si allargava)
@@ -158,7 +158,7 @@ test('Parti da…: su un foglio già scritto aggiunge solo le voci che mancano',
   await login(page, env);
   await page.goto('/#/p/' + pb.id + '/materiali');
   await page.getByRole('button', { name: 'Parti da…' }).click();
-  await page.locator('dialog[open]').getByRole('button', { name: /Cantelmo: Maria Mazzotta/ }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: /Teatro: Maria Mazzotta/ }).click();
   await expect(page.locator('dialog[open]')).toContainText('Aggiungo 3 voci nuove; 1 già presenti le salto');
   await page.locator('dialog[open]').getByRole('button', { name: 'Aggiungi' }).click();
   await expect.poll(() => voci(doc(env, adm, pb.id, 'materiali')), { timeout: 15000 }).toEqual(['main stage / monitor WEDGE', 'main stage / Mixer', 'main stage / Cassa attiva 12"', 'main stage / Stage box 16/4', 'BACKLINE / Amplificatore basso']);
@@ -191,14 +191,14 @@ test('Production Plan: il modello porta crew e attività senza date; giornate ab
 test('pagina Modelli: elenco per tipo, rinomina, duplica, elimina con conferma, apri e modifica il contenuto', async ({ page }, info) => {
   const env = await setup(page);
   const adm = tokenFor(env, ADMIN);
-  const m = apiCall(env, adm, 'modelli.salva', { tipo: 'materiali', nome: 'Cantelmo standard', dati: LISTA_A }).data;
+  const m = apiCall(env, adm, 'modelli.salva', { tipo: 'materiali', nome: 'Teatro standard', dati: LISTA_A }).data;
   apiCall(env, adm, 'modelli.salva', { tipo: 'plan', nome: 'Concerto club', dati: { crew: [{ id: 'c1', nome: 'Mario Rossi', ruolo: 'FOH' }], giorni: [] } });
   await login(page, env);
   await page.getByRole('link', { name: 'Impostazioni' }).click();
   await page.getByRole('link', { name: 'Apri Modelli' }).click();
   await expect(page.getByRole('heading', { name: 'Modelli' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Material List · 1' })).toHaveAttribute('aria-pressed', 'true');
-  const riga = page.locator('.mod-riga', { hasText: 'Cantelmo standard' });
+  const riga = page.locator('.mod-riga', { hasText: 'Teatro standard' });
   await expect(riga).toContainText('4 voci');
   await page.screenshot({ path: `test-results/modelli-pagina-${info.project.name}.png` });
   await page.getByRole('button', { name: 'Production Plan · 1' }).click();
@@ -206,28 +206,28 @@ test('pagina Modelli: elenco per tipo, rinomina, duplica, elimina con conferma, 
   await page.getByRole('button', { name: 'Material List · 1' }).click();
   // rinomina
   await riga.getByRole('button', { name: 'Rinomina' }).click();
-  await page.locator('dialog[open]').getByLabel('Nuovo nome').fill('Cantelmo 2026');
+  await page.locator('dialog[open]').getByLabel('Nuovo nome').fill('Teatro 2026');
   await page.locator('dialog[open]').getByRole('button', { name: 'Salva' }).click();
-  const r2 = page.locator('.mod-riga', { hasText: 'Cantelmo 2026' });
+  const r2 = page.locator('.mod-riga', { hasText: 'Teatro 2026' });
   await expect(r2).toBeVisible();
   // duplica ed elimina la copia (due tocchi)
   await r2.getByRole('button', { name: 'Duplica' }).click();
-  const copia = page.locator('.mod-riga', { hasText: 'Cantelmo 2026 (copia)' });
+  const copia = page.locator('.mod-riga', { hasText: 'Teatro 2026 (copia)' });
   await expect(copia).toBeVisible();
   await copia.getByRole('button', { name: 'Elimina' }).click();
   await expect(copia).toBeVisible();
   await copia.getByRole('button', { name: 'Conferma elimina' }).click();
   await expect(copia).toHaveCount(0);
-  expect(apiCall(env, adm, 'modelli.lista', { tipo: 'materiali' }).data.modelli.map(x => x.nome)).toEqual(['Cantelmo 2026']);
+  expect(apiCall(env, adm, 'modelli.lista', { tipo: 'materiali' }).data.modelli.map(x => x.nome)).toEqual(['Teatro 2026']);
   // apri: il contenuto si modifica con lo stesso foglio e si salva
   await r2.getByRole('link', { name: 'Apri' }).click();
   await expect(page.getByRole('heading', { name: 'Modello · Material List' })).toBeVisible();
   await expect(page.locator('.save-ind')).toHaveText('Tutto salvato');
-  await page.getByLabel('Nome del modello').fill('Cantelmo base');
+  await page.getByLabel('Nome del modello').fill('Teatro base');
   await expect(page.locator('.save-ind')).toHaveText('Modifiche non salvate');
   await page.getByRole('button', { name: 'Salva modello' }).click();
   await expect(page.locator('.save-ind')).toHaveText('Salvato · 4 voci');
-  expect(apiCall(env, adm, 'modelli.get', { id: m.id }).data.nome).toBe('Cantelmo base');
+  expect(apiCall(env, adm, 'modelli.get', { id: m.id }).data.nome).toBe('Teatro base');
   if (info.project.name === 'desktop') {
     await page.getByLabel('MAIN STAGE · Item · riga 4').click();
     await page.keyboard.type('Asta microfono');
@@ -237,7 +237,7 @@ test('pagina Modelli: elenco per tipo, rinomina, duplica, elimina con conferma, 
     expect(apiCall(env, adm, 'modelli.get', { id: m.id }).data.dati.sezioni[0].righe.map(r => r.voce)).toContain('Asta microfono');
   }
   await page.getByRole('link', { name: 'Modelli' }).click();
-  await expect(page.locator('.mod-riga', { hasText: 'Cantelmo base' })).toBeVisible();
+  await expect(page.locator('.mod-riga', { hasText: 'Teatro base' })).toBeVisible();
 });
 
 test('modelli: il Viewer non arriva alla pagina e non ha i pulsanti', async ({ page }) => {

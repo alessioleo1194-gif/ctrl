@@ -21,9 +21,9 @@ function romeIso(day, hhmm) {
 
 function calendar() {
   return [
-    { id: 'a@google.com', title: 'Cantelmo: Maria Mazzotta', start: romeIso(isoDay(2), '21:00'), end: romeIso(isoDay(2), '23:30'), location: 'Officine Cantelmo, Lecce', description: 'Referente <b>Luca</b>', color: '6' },
+    { id: 'a@google.com', title: 'Teatro: Maria Mazzotta', start: romeIso(isoDay(2), '21:00'), end: romeIso(isoDay(2), '23:30'), location: 'Officine Teatro, Lecce', description: 'Referente <b>Luca</b>', color: '6' },
     { id: 'b@google.com', title: 'Convegno Museo Castromediano', allDay: true, start: isoDay(5), end: isoDay(8), description: 'Roberto - 393 000 0000' },
-    { id: 'c@google.com', title: 'Cantelmo: Swing night con un titolo molto lungo che deve andare a capo senza rompere la riga', allDay: true, start: isoDay(9), end: isoDay(10), location: 'Officine Cantelmo, Lecce' },
+    { id: 'c@google.com', title: 'Teatro: Swing night con un titolo molto lungo che deve andare a capo senza rompere la riga', allDay: true, start: isoDay(9), end: isoDay(10), location: 'Officine Teatro, Lecce' },
     { id: 'd@google.com', title: 'Evento passato', allDay: true, start: isoDay(-5), end: isoDay(-4) }
   ];
 }
@@ -66,7 +66,7 @@ function tokenFor(env, email) {
 }
 const apiCall = (env, token, action, payload) => env.ctx.handleRequest(JSON.stringify({ action, token, payload }));
 
-async function openEvent(page, env, title = 'Cantelmo: Maria Mazzotta') {
+async function openEvent(page, env, title = 'Teatro: Maria Mazzotta') {
   await login(page, env);
   await page.getByText(title).first().click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
@@ -150,7 +150,7 @@ test('lettura: un PDF si legge in CTRL con tutte le pagine e lo zoom, si scarica
 test('lettura: il Viewer assegnato legge il PDF in CTRL', async ({ page }) => {
   const env = await setup(page);
   const adm = tokenFor(env, ADMIN);
-  const ev = apiCall(env, adm, 'eventi.list', {}).data.find(e => e.titolo === 'Cantelmo: Maria Mazzotta');
+  const ev = apiCall(env, adm, 'eventi.list', {}).data.find(e => e.titolo === 'Teatro: Maria Mazzotta');
   expect(apiCall(env, adm, 'utenti.save', { email: 'ospite@example.com', ruolo: 'VIEWER', nome: 'Ospite Prova' }).ok).toBe(true);
   const staff = apiCall(env, adm, 'staff.gestisci', { evento_id: ev.id, azione: 'aggiungi', email: 'ospite@example.com' });
   expect(staff.ok, JSON.stringify(staff)).toBe(true);
@@ -173,7 +173,7 @@ test('PDF automatico: generare il documento lo archivia nell\'evento e accende l
   await page.keyboard.type('Mixing Console'); await page.keyboard.press('Tab'); await page.keyboard.type('2');
   await expect(page.locator('.save-ind')).toHaveText(/PDF da aggiornare/, { timeout: 15000 });
   const adm = tokenFor(env, ADMIN);
-  const evId = apiCall(env, adm, 'eventi.list', {}).data.find(e => e.titolo === 'Cantelmo: Maria Mazzotta').id;
+  const evId = apiCall(env, adm, 'eventi.list', {}).data.find(e => e.titolo === 'Teatro: Maria Mazzotta').id;
   const pdfMateriale = () => apiCall(env, adm, 'eventi.get', { id: evId }).data.allegati.materiale;
   expect(pdfMateriale()).toHaveLength(0);
 
@@ -184,8 +184,8 @@ test('PDF automatico: generare il documento lo archivia nell\'evento e accende l
   // tornando all'evento: file nella sezione Lista materiale, icona accesa in elenco, senza ricaricare
   await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('link', { name: 'Event', exact: true }).click();
-  await expect(page.locator('#files-materiale')).toContainText(/Material List - Cantelmo Maria Mazzotta/);
-  await expect(page.locator('.ev', { hasText: 'Cantelmo: Maria Mazzotta' }).locator('.ind .materiale.on')).toHaveCount(1);
+  await expect(page.locator('#files-materiale')).toContainText(/Material List - Teatro Maria Mazzotta/);
+  await expect(page.locator('.ev', { hasText: 'Teatro: Maria Mazzotta' }).locator('.ind .materiale.on')).toHaveCount(1);
   // il PDF archiviato si legge in CTRL
   await page.locator('#files-materiale').getByRole('button', { name: /^Leggi Material List/ }).click();
   await expect(page.locator('dialog.lettore[open] .lettore-corpo[data-pronto="1"]')).toHaveCount(1, { timeout: 15000 });
@@ -215,5 +215,5 @@ test('PDF automatico: il Production Plan generato accende l\'icona del piano', a
   await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('link', { name: 'Event', exact: true }).click();
   await expect(page.locator('#files-piano')).toContainText(/Production Plan/);
-  await expect(page.locator('.ev', { hasText: 'Cantelmo: Maria Mazzotta' }).locator('.ind .piano.on')).toHaveCount(1);
+  await expect(page.locator('.ev', { hasText: 'Teatro: Maria Mazzotta' }).locator('.ind .piano.on')).toHaveCount(1);
 });

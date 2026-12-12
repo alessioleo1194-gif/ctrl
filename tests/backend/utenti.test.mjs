@@ -17,7 +17,7 @@ function boot() {
   const env = loadBackend({
     adminEmail: ADMIN,
     calendarEvents: [
-      { id: 'a@google.com', title: 'Cantelmo: Concerto', allDay: true, start: isoDay(3), end: isoDay(4), description: 'Fonico Marco' },
+      { id: 'a@google.com', title: 'Teatro: Concerto', allDay: true, start: isoDay(3), end: isoDay(4), description: 'Fonico Marco' },
       { id: 'b@google.com', title: 'Convegno', allDay: true, start: isoDay(8), end: isoDay(9) }
     ]
   });
@@ -64,7 +64,7 @@ test('Owner: si presenta con il suo nome, non come Admin; il setup corregge il n
   assert.equal(rows(env, 'utenti').find(u => u.email === ADMIN).versione, v);
   // chi è assegnato a un evento vede "Alessio Leo", non "Admin"
   ok(call(env.ctx, 'utenti.save', { email: ADMIN, ruolo: 'OWNER', nome: 'Alessio Leo' }, env.token));
-  const e = assegna(env, 'Cantelmo', ADMIN);
+  const e = assegna(env, 'Teatro', ADMIN);
   const staff = eventi(env).find(x => x.id === e.id).staff;
   assert.deepEqual(staff.map(s => s.nome), ['Alessio Leo']);
 });
@@ -74,7 +74,7 @@ test('email modificabile: stesso profilo, assegnazioni e colore seguono, session
   ok(salva(env, { email: 'marco@example.com', nome: 'Marco Rossi', ruolo: 'PRODUCTION' }));
   const tok = login(env, 'marco@example.com');
   const prima = rows(env, 'utenti').find(u => u.email === 'marco@example.com');   // dopo il login: la versione è quella corrente
-  const e = assegna(env, 'Cantelmo', 'marco@example.com');
+  const e = assegna(env, 'Teatro', 'marco@example.com');
   const r = ok(call(env.ctx, 'utenti.save', { email: 'marco@example.com', email_nuova: ' Marco.Rossi@Example.com ', nome: 'Marco Rossi', ruolo: 'PRODUCTION', versione: prima.versione }, env.token));
   assert.equal(r.email, 'marco.rossi@example.com');
   const dopo = rows(env, 'utenti').filter(u => u.nome === 'Marco Rossi');
@@ -131,7 +131,7 @@ test('elimina: la riga resta, non entra più, sessioni chiuse, sparisce dall\'el
   const env = boot();
   ok(salva(env, { email: 'tec@example.com', nome: 'Tec', ruolo: 'PRODUCTION' }));
   const tok = login(env, 'tec@example.com');
-  const e = assegna(env, 'Cantelmo', 'tec@example.com');
+  const e = assegna(env, 'Teatro', 'tec@example.com');
   assert.equal(eventi(env).find(x => x.id === e.id).staff.length, 1);
   const r = ok(call(env.ctx, 'utenti.elimina', { email: 'tec@example.com' }, env.token));
   assert.deepEqual([r.sessioni_chiuse, r.assegnazioni_tolte], [1, 1]);
@@ -186,10 +186,10 @@ test('elimina: chi è stato eliminato può chiedere di nuovo l\'accesso', () => 
 
 test('permessi particolari: carica, modifica, tutti_documenti valgono subito sul server e si tolgono subito', () => {
   const env = boot();
-  const e = eventi(env).find(x => x.titolo.startsWith('Cantelmo'));
+  const e = eventi(env).find(x => x.titolo.startsWith('Teatro'));
   const file = { evento_id: e.id, sezione: 'scheda', nome: 'rider.pdf', mime: 'application/pdf', dati: Buffer.from('%PDF-1.4 x').toString('base64') };
   ok(salva(env, { email: 'v@example.com', nome: 'V', ruolo: 'VIEWER' }));
-  assegna(env, 'Cantelmo', 'v@example.com');
+  assegna(env, 'Teatro', 'v@example.com');
   const tok = login(env, 'v@example.com');
   assert.equal(call(env.ctx, 'allegati.carica', file, tok).error.code, 'FORBIDDEN');
   // carica

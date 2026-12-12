@@ -1,5 +1,19 @@
 # Registro delle modifiche
 
+## 0.18.0 · Cantelmo PRODUZIONE comanda; il sito (e il report) è solo ciò che si vede
+
+- **Eventi di Cantelmo solo da Cantelmo PRODUZIONE.** Un evento di CoolClub PRODUZIONE che riguarda Cantelmo (titolo che inizia con «Cantelmo» o «Mediateca», oppure luogo con «Cantelmo»)
+  entra in CTRL solo se è anche in Cantelmo PRODUZIONE (stessa logica di abbinamento della 0.15.0). Senza, non si crea: in Impostazioni la sincronizzazione mostra quanti ne ha saltati.
+  Gli eventi di CoolClub che non riguardano Cantelmo non cambiano. Si legge prima Cantelmo, poi CoolClub. Se Cantelmo PRODUZIONE non si legge (o arriva vuoto in modo sospetto) non si crea né si toglie nulla di Cantelmo.
+- **Un evento tolto da Cantelmo PRODUZIONE sparisce anche da CTRL**, anche se CoolClub PRODUZIONE lo ha ancora e anche se ha tecnici assegnati (per Cantelmo non serve più assistenza).
+- **Ciò che è eliminato non torna mai più.** Prima la sincronizzazione riattivava un evento tolto dal Calendar se ricompariva; ora l'eliminato resta eliminato (la riga resta come lapide e non si ricrea).
+- **Staff Work Report solo con gli eventi visibili sul sito.** Gli eventi archiviati ed eliminati non compaiono e non contano: righe, totali, riepilogo, tendine, statistiche sul nome, Excel mensile e «Scarica ore».
+  Ripristinando un evento archiviato le sue giornate tornano. Gli annullati dei dati vecchi restano segnalati, fuori dai totali.
+- Gli eventi CoolClub di Cantelmo già in CTRL non si toccano (restano e si aggiornano dal loro calendario). Pulizia una tantum fatta a mano dall'Owner dopo il rilascio: Winterparty CoolClub, Mediateca: Legacoop (28/12), Festa Mate (30/12).
+- Server: `CTRL_VERSION` 0.18.0, nessun cambio di schema. Apps Script da aggiornare (nuovo codice + nuova versione della distribuzione, senza `setupProduzione`).
+- Test: criterio con esempi reali, saltati e abbinati, eliminato mai riattivato (Calendar e sito), eliminazione senza eccezioni, report con archivia/elimina/ripristina; fixture non legati a Cantelmo rinominati.
+- *Limite noto:* la sincronizzazione guarda da 30 giorni fa in avanti: un evento cancellato dal Calendar quando la sua data è più vecchia di 30 giorni non si vede e va eliminato dal sito.
+
 ## 0.17.1 · Permesso particolare «report»
 
 - Nuovo **permesso particolare** (Impostazioni → Utenti → permessi particolari): «Vede lo Staff Work Report e scarica le ore (PDF/Excel)».
