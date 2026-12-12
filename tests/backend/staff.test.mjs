@@ -15,7 +15,7 @@ function isoDay(offset) {
 }
 
 const CAL = () => [
-  { id: 'a@google.com', title: 'Cantelmo: Maria Mazzotta', allDay: true, start: isoDay(3), end: isoDay(4), description: 'Fonico Marco, referente Luca (locale)' },
+  { id: 'a@google.com', title: 'Teatro: Maria Mazzotta', allDay: true, start: isoDay(3), end: isoDay(4), description: 'Fonico Marco, referente Luca (locale)' },
   { id: 'b@google.com', title: 'Festival · giorno 1', allDay: true, start: isoDay(10), end: isoDay(11), description: 'Luci: Giulia' },
   { id: 'c@google.com', title: 'Festival · giorno 2', allDay: true, start: isoDay(11), end: isoDay(12), description: '' },
   { id: 'd@google.com', title: 'Convegno', allDay: true, start: isoDay(20), end: isoDay(21), description: 'Nessun nome' }
@@ -65,7 +65,7 @@ test('proposte: i nomi nella descrizione diventano proposte, solo l\'Owner le ve
   const env = boot();
   const t = squadra(env);
   sync(env);
-  const s = staff(env, 'Cantelmo');
+  const s = staff(env, 'Teatro');
   assert.deepEqual(s.proposte.map(p => p.email).sort(), ['luca@example.com', 'marco@example.com']);
   const marco = s.proposte.find(p => p.email === 'marco@example.com');
   assert.equal(marco.termine, 'Marco');
@@ -77,13 +77,13 @@ test('proposte: i nomi nella descrizione diventano proposte, solo l\'Owner le ve
   assert.deepEqual(staff(env, 'Convegno').proposte, []);
 
   // card: nessuno staff finché non si conferma; solo l'Owner vede quante proposte ci sono
-  const c = ev(env, 'Cantelmo');
+  const c = ev(env, 'Teatro');
   assert.deepEqual(c.staff, []);
   assert.equal(c.da_confermare, 2);
-  assert.equal(ev(env, 'Cantelmo', t.marco).da_confermare, 0);
-  assert.equal(ev(env, 'Cantelmo', t.marco).accesso, false, 'una proposta non dà accesso');
+  assert.equal(ev(env, 'Teatro', t.marco).da_confermare, 0);
+  assert.equal(ev(env, 'Teatro', t.marco).accesso, false, 'una proposta non dà accesso');
   assert.equal(call(env.ctx, 'staff.evento', { evento_id: c.id }, t.marco).error.code, 'FORBIDDEN');
-  assert.equal(gestisci(env, 'Cantelmo', 'conferma', 'marco@example.com', t.marco).error.code, 'FORBIDDEN');
+  assert.equal(gestisci(env, 'Teatro', 'conferma', 'marco@example.com', t.marco).error.code, 'FORBIDDEN');
 });
 
 test('ricerca: parola intera, senza maiuscole né accenti, alias multipli e multi-parola, primo nome solo da 3 lettere', () => {
@@ -107,43 +107,43 @@ test('conferma, scarta, ripristina, rimuovi, aggiungi: stati, storico e card', (
   const env = boot();
   const t = squadra(env);
   sync(env);
-  let s = ok(gestisci(env, 'Cantelmo', 'conferma', 'marco@example.com'));
+  let s = ok(gestisci(env, 'Teatro', 'conferma', 'marco@example.com'));
   assert.deepEqual(s.assegnati.map(a => a.email), ['marco@example.com']);
   assert.equal(s.proposte.length, 1);
-  s = ok(gestisci(env, 'Cantelmo', 'scarta', 'luca@example.com'));
+  s = ok(gestisci(env, 'Teatro', 'scarta', 'luca@example.com'));
   assert.deepEqual(s.scartate.map(a => a.email), ['luca@example.com']);
   assert.equal(s.proposte.length, 0);
 
   // card per tutti: nome e colore, io sono "mio"
-  const c = ev(env, 'Cantelmo', t.marco);
+  const c = ev(env, 'Teatro', t.marco);
   assert.equal(c.staff.length, 1);
   assert.equal(c.staff[0].nome, 'Marco Serra');
   assert.match(c.staff[0].colore, /^(blu|verde|arancio|viola|rosa|turchese|giallo|rosso)$/);
   assert.equal(c.mio, true);
   assert.equal(c.accesso, true);
-  assert.equal(ev(env, 'Cantelmo', t.giulia).mio, false);
-  assert.equal(ev(env, 'Cantelmo', t.giulia).staff.length, 1, 'i nomi sulle card li vedono Owner e Production');
-  assert.equal(ev(env, 'Cantelmo').da_confermare, 0);
+  assert.equal(ev(env, 'Teatro', t.giulia).mio, false);
+  assert.equal(ev(env, 'Teatro', t.giulia).staff.length, 1, 'i nomi sulle card li vedono Owner e Production');
+  assert.equal(ev(env, 'Teatro').da_confermare, 0);
 
   // ripristina: lo scartato torna proposta (il nome è ancora nella descrizione)
-  s = ok(gestisci(env, 'Cantelmo', 'ripristina', 'luca@example.com'));
+  s = ok(gestisci(env, 'Teatro', 'ripristina', 'luca@example.com'));
   assert.deepEqual(s.proposte.map(a => a.email), ['luca@example.com']);
 
   // aggiunta manuale di chi non è nella descrizione
-  s = ok(gestisci(env, 'Cantelmo', 'aggiungi', 'giulia@example.com'));
+  s = ok(gestisci(env, 'Teatro', 'aggiungi', 'giulia@example.com'));
   assert.deepEqual(s.assegnati.map(a => a.email).sort(), ['giulia@example.com', 'marco@example.com']);
   assert.equal(s.assegnati.find(a => a.email === 'giulia@example.com').origine, 'manuale');
-  assert.equal(ok(gestisci(env, 'Cantelmo', 'aggiungi', 'giulia@example.com')).assegnati.length, 2, 'aggiungere due volte non duplica');
+  assert.equal(ok(gestisci(env, 'Teatro', 'aggiungi', 'giulia@example.com')).assegnati.length, 2, 'aggiungere due volte non duplica');
   assert.equal(rows(env, 'assegnazioni').filter(r => r.email === 'giulia@example.com' && r.evento_id === c.id).length, 1);
 
   // rimuovi: i manuali tornano liberi, quelli del Calendar si ricordano come "non è lui"
-  s = ok(gestisci(env, 'Cantelmo', 'rimuovi', 'giulia@example.com'));
+  s = ok(gestisci(env, 'Teatro', 'rimuovi', 'giulia@example.com'));
   assert.deepEqual(s.assegnati.map(a => a.email), ['marco@example.com']);
-  s = ok(gestisci(env, 'Cantelmo', 'rimuovi', 'marco@example.com'));
+  s = ok(gestisci(env, 'Teatro', 'rimuovi', 'marco@example.com'));
   assert.deepEqual(s.scartate.map(a => a.email), ['marco@example.com']);
-  assert.equal(ev(env, 'Cantelmo', t.marco).accesso, false, 'tolto dallo staff perde l\'accesso');
+  assert.equal(ev(env, 'Teatro', t.marco).accesso, false, 'tolto dallo staff perde l\'accesso');
 
-  const stor = ok(call(env.ctx, 'eventi.get', { id: ev(env, 'Cantelmo').id }, env.token)).storico.filter(r => r.sezione === 'staff');
+  const stor = ok(call(env.ctx, 'eventi.get', { id: ev(env, 'Teatro').id }, env.token)).storico.filter(r => r.sezione === 'staff');
   assert.ok(stor.some(r => r.azione === 'conferma' && r.email === ADMIN));
   assert.ok(stor.some(r => r.azione === 'rimuovi'));
 });
@@ -152,32 +152,32 @@ test('azioni: rifiuta valori sbagliati, doppioni e utenti non attivi', () => {
   const env = boot();
   squadra(env);
   sync(env);
-  assert.equal(gestisci(env, 'Cantelmo', 'boh', 'marco@example.com').error.code, 'INVALID');
-  assert.equal(gestisci(env, 'Cantelmo', 'conferma', 'non-email').error.code, 'INVALID');
+  assert.equal(gestisci(env, 'Teatro', 'boh', 'marco@example.com').error.code, 'INVALID');
+  assert.equal(gestisci(env, 'Teatro', 'conferma', 'non-email').error.code, 'INVALID');
   assert.equal(call(env.ctx, 'staff.gestisci', { evento_id: 'ev_inesistente', azione: 'conferma', email: 'marco@example.com' }, env.token).error.code, 'NOT_FOUND');
-  assert.equal(gestisci(env, 'Cantelmo', 'conferma', 'giulia@example.com').error.code, 'NOT_FOUND', 'senza proposta non si "conferma"');
-  ok(gestisci(env, 'Cantelmo', 'conferma', 'marco@example.com'));
-  assert.equal(gestisci(env, 'Cantelmo', 'conferma', 'marco@example.com').error.code, 'CONFLICT');
-  assert.equal(gestisci(env, 'Cantelmo', 'scarta', 'marco@example.com').error.code, 'CONFLICT');
-  assert.equal(gestisci(env, 'Cantelmo', 'ripristina', 'marco@example.com').error.code, 'CONFLICT');
-  assert.equal(gestisci(env, 'Cantelmo', 'aggiungi', 'sconosciuto@example.com').error.code, 'INVALID');
+  assert.equal(gestisci(env, 'Teatro', 'conferma', 'giulia@example.com').error.code, 'NOT_FOUND', 'senza proposta non si "conferma"');
+  ok(gestisci(env, 'Teatro', 'conferma', 'marco@example.com'));
+  assert.equal(gestisci(env, 'Teatro', 'conferma', 'marco@example.com').error.code, 'CONFLICT');
+  assert.equal(gestisci(env, 'Teatro', 'scarta', 'marco@example.com').error.code, 'CONFLICT');
+  assert.equal(gestisci(env, 'Teatro', 'ripristina', 'marco@example.com').error.code, 'CONFLICT');
+  assert.equal(gestisci(env, 'Teatro', 'aggiungi', 'sconosciuto@example.com').error.code, 'INVALID');
   ok(call(env.ctx, 'utenti.save', { email: 'giulia@example.com', nome: 'Giulia Rao', ruolo: 'PRODUCTION', attivo: false }, env.token));
-  assert.equal(gestisci(env, 'Cantelmo', 'aggiungi', 'giulia@example.com').error.code, 'INVALID', 'un utente disattivato non si assegna');
-  assert.equal(staff(env, 'Cantelmo').candidati.some(c => c.email === 'giulia@example.com'), false);
+  assert.equal(gestisci(env, 'Teatro', 'aggiungi', 'giulia@example.com').error.code, 'INVALID', 'un utente disattivato non si assegna');
+  assert.equal(staff(env, 'Teatro').candidati.some(c => c.email === 'giulia@example.com'), false);
 });
 
 test('sync: conferme, manuali e scartati restano; le proposte decadono e ritornano con la descrizione', () => {
   const env = boot();
   squadra(env);
   sync(env);
-  ok(gestisci(env, 'Cantelmo', 'conferma', 'marco@example.com'));
-  ok(gestisci(env, 'Cantelmo', 'scarta', 'luca@example.com'));
-  ok(gestisci(env, 'Cantelmo', 'aggiungi', 'giulia@example.com'));
+  ok(gestisci(env, 'Teatro', 'conferma', 'marco@example.com'));
+  ok(gestisci(env, 'Teatro', 'scarta', 'luca@example.com'));
+  ok(gestisci(env, 'Teatro', 'aggiungi', 'giulia@example.com'));
 
   // la descrizione cambia: nessun nome → conferme e manuali restano, lo scartato resta scartato
   env.state.calendar.events[0].description = 'Solo orari';
   sync(env);
-  let s = staff(env, 'Cantelmo');
+  let s = staff(env, 'Teatro');
   assert.deepEqual(s.assegnati.map(a => a.email).sort(), ['giulia@example.com', 'marco@example.com']);
   assert.deepEqual(s.scartate.map(a => a.email), ['luca@example.com']);
 
@@ -196,7 +196,7 @@ test('sync: conferme, manuali e scartati restano; le proposte decadono e ritorna
   // lo scartato non torna proposta nemmeno se il nome riappare
   env.state.calendar.events[0].description = 'Di nuovo Luca';
   sync(env);
-  s = staff(env, 'Cantelmo');
+  s = staff(env, 'Teatro');
   assert.deepEqual(s.scartate.map(a => a.email), ['luca@example.com']);
   assert.equal(s.proposte.length, 0);
 
@@ -234,7 +234,7 @@ test('utenti scaduti non vengono proposti', () => {
   const env = boot();
   ok(call(env.ctx, 'utenti.save', { email: 'marco@example.com', nome: 'Marco Serra', ruolo: 'PRODUCTION', scade_il: isoDay(-1) }, env.token));
   sync(env);
-  assert.deepEqual(staff(env, 'Cantelmo').proposte, []);
+  assert.deepEqual(staff(env, 'Teatro').proposte, []);
 });
 
 test('eventi manuali: la descrizione scritta in CTRL genera proposte', () => {
@@ -249,7 +249,7 @@ test('eventi manuali: la descrizione scritta in CTRL genera proposte', () => {
 test('riservato: Production non assegnato vede l\'evento ma non note, file, documenti; il Viewer non lo vede proprio', () => {
   const env = boot();
   const t = squadra(env);
-  const e = ev(env, 'Cantelmo');
+  const e = ev(env, 'Teatro');
   const file = { evento_id: e.id, sezione: 'scheda', nome: 'rider.pdf', mime: 'application/pdf', dati: b64('%PDF-1.4 x') };
   ok(call(env.ctx, 'allegati.carica', file, env.token));
   ok(call(env.ctx, 'eventi.update', { id: e.id, note: 'Carico alle 15' }, env.token));
@@ -261,7 +261,7 @@ test('riservato: Production non assegnato vede l\'evento ma non note, file, docu
   assert.equal(call(env.ctx, 'eventi.get', { id: e.id }, t.luca).error.code, 'NOT_FOUND');
   for (const token of [t.marco]) {
     assert.equal(eventi(env, token).length, 4, 'Production vede tutti gli eventi');
-    const l = ev(env, 'Cantelmo', token);
+    const l = ev(env, 'Teatro', token);
     assert.equal(l.note, '', 'le note non escono nemmeno dalla lista');
     assert.equal(l.accesso, false);
     assert.equal(l.descrizione, 'Fonico Marco, referente Luca (locale)', 'la descrizione resta visibile');
@@ -271,7 +271,7 @@ test('riservato: Production non assegnato vede l\'evento ma non note, file, docu
     assert.equal(g.allegati, null);
     assert.equal(g.produzione, null);
     assert.equal(g.note, '');
-    assert.equal(g.titolo, 'Cantelmo: Maria Mazzotta');
+    assert.equal(g.titolo, 'Teatro: Maria Mazzotta');
     // anche chiamando le azioni a mano
     const idAllegato = ok(call(env.ctx, 'eventi.get', { id: e.id }, env.token)).allegati.scheda[0].id;
     for (const [azione, payload] of [
@@ -290,16 +290,16 @@ test('riservato: Production non assegnato vede l\'evento ma non note, file, docu
     }
   }
   assert.equal(ok(call(env.ctx, 'eventi.get', { id: e.id }, env.token)).note, 'Carico alle 15', 'le note non sono state toccate');
-  assert.equal(ev(env, 'Cantelmo').note, 'Carico alle 15', 'l\'Owner vede tutto');
+  assert.equal(ev(env, 'Teatro').note, 'Carico alle 15', 'l\'Owner vede tutto');
 });
 
 test('assegnato: Production lavora, Viewer legge, e solo sull\'evento (o produzione) a cui è assegnato', () => {
   const env = boot();
   const t = squadra(env);
   sync(env);
-  const e = ev(env, 'Cantelmo');
-  ok(gestisci(env, 'Cantelmo', 'conferma', 'marco@example.com'));
-  ok(gestisci(env, 'Cantelmo', 'aggiungi', 'luca@example.com'));
+  const e = ev(env, 'Teatro');
+  ok(gestisci(env, 'Teatro', 'conferma', 'marco@example.com'));
+  ok(gestisci(env, 'Teatro', 'aggiungi', 'luca@example.com'));
 
   const g = ok(call(env.ctx, 'eventi.get', { id: e.id }, t.marco));
   assert.equal(g.accesso, true);
@@ -307,7 +307,7 @@ test('assegnato: Production lavora, Viewer legge, e solo sull\'evento (o produzi
   const file = { evento_id: e.id, sezione: 'scheda', nome: 'rider.pdf', mime: 'application/pdf', dati: b64('%PDF-1.4 x') };
   const s = ok(call(env.ctx, 'allegati.carica', file, t.marco));
   ok(call(env.ctx, 'eventi.update', { id: e.id, note: 'Parcheggio dietro' }, t.marco));
-  assert.equal(ev(env, 'Cantelmo', t.marco).note, 'Parcheggio dietro');
+  assert.equal(ev(env, 'Teatro', t.marco).note, 'Parcheggio dietro');
   const pr = ok(call(env.ctx, 'produzione.assicura', { evento_id: e.id }, t.marco));
   ok(call(env.ctx, 'documento.salva', { produzione_id: pr.id, tipo: 'plan', versione: '0', dati: { crew: [], giorni: [] } }, t.marco));
 
@@ -319,8 +319,8 @@ test('assegnato: Production lavora, Viewer legge, e solo sull\'evento (o produzi
   assert.equal(vl.accesso, true);
   assert.equal(vl.produzione, null, 'il Viewer non riceve nemmeno il riepilogo dei documenti');
   assert.equal(vl.produzione_id, '');
-  assert.equal(ev(env, 'Cantelmo', t.luca).produzione_id, '');
-  assert.equal(ev(env, 'Cantelmo', t.marco).produzione_id, pr.id, 'chi lavora sul piano lo riceve');
+  assert.equal(ev(env, 'Teatro', t.luca).produzione_id, '');
+  assert.equal(ev(env, 'Teatro', t.marco).produzione_id, pr.id, 'chi lavora sul piano lo riceve');
   ok(call(env.ctx, 'allegati.scarica', { id: s.allegati[0].id }, t.luca));
   assert.equal(call(env.ctx, 'allegati.carica', file, t.luca).error.code, 'FORBIDDEN');
   assert.equal(call(env.ctx, 'documento.salva', { produzione_id: pr.id, tipo: 'plan', versione: '1', dati: {} }, t.luca).error.code, 'FORBIDDEN');
@@ -337,7 +337,7 @@ test('festival: essere assegnati a un giorno apre piano, materiale e file di tut
   const g1 = ev(env, 'Festival · giorno 1'), g2 = ev(env, 'Festival · giorno 2');
   const pr = ok(call(env.ctx, 'produzione.assicura', { evento_id: g1.id }, env.token));
   ok(call(env.ctx, 'produzione.collega', { id: pr.id, evento_id: g2.id }, env.token));
-  const altra = ok(call(env.ctx, 'produzione.assicura', { evento_id: ev(env, 'Cantelmo').id }, env.token));
+  const altra = ok(call(env.ctx, 'produzione.assicura', { evento_id: ev(env, 'Teatro').id }, env.token));
   ok(call(env.ctx, 'allegati.carica', { evento_id: g2.id, sezione: 'piano', nome: 'p.pdf', mime: 'application/pdf', dati: b64('%PDF-1.4 p') }, env.token));
   ok(gestisci(env, 'Festival · giorno 1', 'conferma', 'giulia@example.com'));
 
@@ -347,10 +347,10 @@ test('festival: essere assegnati a un giorno apre piano, materiale e file di tut
   const g = ok(call(env.ctx, 'eventi.get', { id: g2.id }, t.giulia));
   assert.equal(g.allegati.piano.length, 1);
   assert.equal(call(env.ctx, 'documento.get', { produzione_id: altra.id, tipo: 'plan' }, t.giulia).error.code, 'FORBIDDEN');
-  assert.equal(ev(env, 'Cantelmo', t.giulia).accesso, false);
+  assert.equal(ev(env, 'Teatro', t.giulia).accesso, false);
   // un utente assegnato non può collegare eventi che non vede né toglierli da produzioni altrui
   assert.equal(call(env.ctx, 'produzione.collega', { id: pr.id, evento_id: ev(env, 'Convegno').id }, t.giulia).error.code, 'FORBIDDEN');
-  assert.equal(call(env.ctx, 'produzione.scollega', { id: altra.id, evento_id: ev(env, 'Cantelmo').id }, t.giulia).error.code, 'FORBIDDEN');
+  assert.equal(call(env.ctx, 'produzione.scollega', { id: altra.id, evento_id: ev(env, 'Teatro').id }, t.giulia).error.code, 'FORBIDDEN');
 });
 
 test('colori: assegnati al meno usato, cambiabili dall\'Owner, validati, stabili per persona', () => {

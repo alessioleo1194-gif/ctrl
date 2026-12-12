@@ -75,6 +75,16 @@ function bootDue({ conCantelmo = true } = {}) {
   if (conCantelmo) cantelmo(env, ct());
   return env;
 }
+/**
+ * Un evento CoolClub di Cantelmo che era già in CTRL prima della 0.18.0 (creato dalla vecchia sincronizzazione, senza corrispondente in
+ * Cantelmo PRODUZIONE). Da 0.18.0 un evento così non nasce più: per provare il comportamento di quelli esistenti si inserisce a mano.
+ */
+function vecchio(env, e) {
+  env.ctx.Db.insert('eventi', {
+    id: 'ev_old_' + e.id, origine: 'calendar', cal_key: e.id, cal_key_cantelmo: '', titolo: e.title, data: e.start, data_fine: e.start,
+    stato: 'attivo', versione: '1', fonti: 'coolclub', creato_il: '2026-12-01T10:00:00', creato_da: 'calendar', aggiornato_il: '2026-12-01T10:00:00', aggiornato_da: 'calendar'
+  });
+}
 function utente(env, email, nome, ruolo = 'PRODUCTION') { ok(call(env.ctx, 'utenti.save', { email, nome, ruolo }, env.token)); }
 
 test('somiglianza dei titoli: i casi reali dei due calendari', () => {
@@ -100,9 +110,10 @@ test('unione: un evento per coppia, dati da Cantelmo (titolo con "Cantelmo: "), 
   const env = bootDue();
   const r = sync(env);
   assert.equal(r.uniti, 4);
+  assert.equal(r.saltati, 3, 'Legacoop, Mediateca e Mercatini riguardano Cantelmo ma non sono in Cantelmo PRODUZIONE');
   assert.deepEqual(r.cantelmo, { letti: 5 });
   const tutti = eventi(env);
-  assert.equal(tutti.length, 8, 'sette di CoolClub + Concerto Coro: ' + tutti.map(e => e.titolo).join(' | '));
+  assert.equal(tutti.length, 5, 'i quattro uniti + Concerto Coro: ' + tutti.map(e => e.titolo).join(' | '));
   for (const vecchio of ['Cantelmo: Festa ADISU', 'Cantelmo: Cecilia Forastieri - standup', 'Cantelmo: Intima by HOLO', 'Cantelmo: Semar']) assert.equal(evTitolo(env, vecchio).length, 0, vecchio);
 
   const adisu = uno(env, 'Cantelmo: Festa Adisu');
@@ -133,9 +144,8 @@ test('unione: un evento per coppia, dati da Cantelmo (titolo con "Cantelmo: "), 
   assert.deepEqual([coro.ora_inizio, coro.ora_fine], ['19:00', '21:30']);
   assert.match(dettaglio(env, coro.id).orari_nota, /inizia alle 20:30/);
 
-  // non sono doppioni: Legacoop e Mediateca dello stesso giorno restano solo CoolClub e nessuno è segnalato
-  assert.equal(uno(env, 'Cantelmo: Legacoop').fonti, 'coolclub');
-  assert.equal(uno(env, 'Mediateca: Legacoop').fonti, 'coolclub');
+  // Legacoop, Mediateca e Mercatini sono solo in CoolClub PRODUZIONE: per Cantelmo non servono, non entrano in CTRL
+  for (const t of ['Cantelmo: Legacoop', 'Mediateca: Legacoop', 'Cantelmo: Mercatini di Natale']) assert.equal(evTitolo(env, t).length, 0, t);
   assert.ok(!eventi(env).some(e => dettaglio(env, e.id).doppione), 'nessun possibile doppione');
 
   // lo staff nominato nella descrizione CoolClub resta proposto
@@ -144,11 +154,12 @@ test('unione: un evento per coppia, dati da Cantelmo (titolo con "Cantelmo: "), 
 
   // una seconda sincronizzazione non cambia niente
   const r2 = sync(env);
-  assert.deepEqual([r2.creati, r2.aggiornati, r2.uniti, r2.rimossi], [0, 0, 0, 0]);
+  assert.deepEqual([r2.creati, r2.aggiornati, r2.uniti, r2.rimossi, r2.saltati], [0, 0, 0, 0, 3]);
 });
 
 test('unione di un evento già lavorato: resta lo stesso evento (id, note, documenti); Cantelmo sostituisce le correzioni fatte prima, quelle dopo restano', () => {
   const env = bootDue({ conCantelmo: false });
+  vecchio(env, coolclub()[0]);   // già in CTRL da prima della 0.18.0
   sync(env);
   const prima = uno(env, 'Cantelmo: Festa ADISU');
   const corr = ok(call(env.ctx, 'eventi.update', { id: prima.id, versione: prima.versione, luogo: 'Sala Grande, Officine Cantelmo' }, env.token));
@@ -183,6 +194,7 @@ test('unione di un evento già lavorato: resta lo stesso evento (id, note, docum
 
 test('Unisci a mano un evento CoolClub già lavorato con uno di Cantelmo: le correzioni fatte prima cadono anche qui', () => {
   const env = boot([tutto('cc-k1', 'Cantelmo: Karaoke Indie', 4, 5), tutto('cc-k2', 'Cantelmo: Karaoke Indie', 4, 5, { description: 'Seconda sala' })]);
+  env.state.calendar.events.forEach(e => vecchio(env, e));
   sync(env);
   const [k1] = evTitolo(env, 'Cantelmo: Karaoke Indie');
   const g = dettaglio(env, k1.id).giorni[0];
@@ -197,40 +209,62 @@ test('Unisci a mano un evento CoolClub già lavorato con uno di Cantelmo: le cor
   assert.deepEqual([u.giorni[0].ora_inizio, u.giorni[0].ora_fine, u.giorni[0].origine_orario], ['20:00', '01:00', 'calendario']);
 });
 
-test('un evento sparisce da un solo calendario: resta attivo con i dati dell\'altro; da tutti e due: tolto dal sito', () => {
+test('un evento sparisce dai calendari: Cantelmo PRODUZIONE comanda e ciò che è eliminato non torna mai più', () => {
   const env = bootDue();
+  vecchio(env, coolclub()[6]);   // Mercatini: solo CoolClub, già in CTRL da prima della 0.18.0
   sync(env);
   const id = uno(env, 'Cantelmo: Festa Adisu').id;
-  // tolto da Cantelmo: torna come in CoolClub
-  cantelmo(env, ct().filter(e => e.id !== 'ct-adisu'));
-  sync(env);
-  let e = dettaglio(env, id);
-  assert.deepEqual([e.stato, e.titolo, e.fonti, e.ora_inizio, e.orari_nota], ['attivo', 'Cantelmo: Festa ADISU', 'coolclub', '', '']);
-  assert.ok(rows(env, 'storico').some(s => s.evento_id === id && s.azione === 'fonti' && s.dopo === 'coolclub'));
-  // ricompare in Cantelmo e sparisce da CoolClub: attivo con i dati di Cantelmo
-  cantelmo(env, ct());
+  ok(call(env.ctx, 'staff.gestisci', { evento_id: id, azione: 'aggiungi', email: 'federico@example.com' }, env.token));
+  // tolto solo da CoolClub: resta, con i dati di Cantelmo
   impostaCal(env, coolclub().filter(x => x.id !== 'cc-adisu'));
   sync(env);
-  e = dettaglio(env, id);
+  let e = dettaglio(env, id);
   assert.deepEqual([e.stato, e.titolo, e.fonti], ['attivo', 'Cantelmo: Festa Adisu', 'cantelmo']);
   assert.equal(e.descrizione.includes('Da CoolClub'), false);
-  // sparito da tutti e due: tolto dal sito (non "annullato"), fuori da elenco e dettaglio
+  impostaCal(env, coolclub());
+  sync(env);
+  assert.equal(dettaglio(env, id).fonti, 'coolclub+cantelmo');
+
+  // tolto da Cantelmo PRODUZIONE: CoolClub lo ha ancora, ma per Cantelmo non serve più. Sparisce anche se ha tecnici assegnati
   cantelmo(env, ct().filter(x => x.id !== 'ct-adisu'));
   assert.equal(sync(env).rimossi, 1);
   assert.equal(evTitolo(env, 'Cantelmo: Festa Adisu').length, 0);
+  assert.equal(evTitolo(env, 'Cantelmo: Festa ADISU').length, 0, 'e CoolClub non lo ricrea');
   assert.equal(call(env.ctx, 'eventi.get', { id }, env.token).error.code, 'NOT_FOUND');
   assert.ok(rows(env, 'storico').some(s => s.evento_id === id && s.azione === 'eliminato'));
   assert.equal(sync(env).rimossi, 0, 'la lapide non si tocca più');
-  // se ricompare sul Calendar lo aveva tolto la sincronizzazione: torna, con lo stesso id
+
+  // ricompare in Cantelmo PRODUZIONE: eliminato resta eliminato, per sempre
   cantelmo(env, ct());
-  assert.equal(sync(env).riattivati, 1);
-  assert.equal(dettaglio(env, id).stato, 'attivo');
-  cantelmo(env, ct().filter(x => x.id !== 'ct-adisu'));
+  const r3 = sync(env);
+  assert.equal(r3.riattivati, 0);
+  assert.deepEqual([r3.creati, r3.uniti], [0, 0]);
+  assert.equal(call(env.ctx, 'eventi.get', { id }, env.token).error.code, 'NOT_FOUND');
+  assert.equal(evTitolo(env, 'Cantelmo: Festa Adisu').length, 0);
+
+  // sparito da tutti i calendari da cui arrivava (qui solo Cantelmo): tolto, e se ricompare non torna
+  const coro = uno(env, 'Cantelmo: Concerto Coro').id;
+  cantelmo(env, ct().filter(x => x.id !== 'ct-coro'));
+  assert.equal(sync(env).rimossi, 1);
+  cantelmo(env, ct());
+  assert.equal(sync(env).riattivati, 0);
+  assert.equal(call(env.ctx, 'eventi.get', { id: coro }, env.token).error.code, 'NOT_FOUND');
+
+  // un evento solo CoolClub già in CTRL: sparito dal calendario, tolto; ricompare, non torna
+  assert.equal(uno(env, 'Cantelmo: Mercatini di Natale').fonti, 'coolclub');
+  impostaCal(env, coolclub().filter(x => x.id !== 'cc-mercatini'));
+  assert.equal(sync(env).rimossi, 1);
+  assert.equal(evTitolo(env, 'Cantelmo: Mercatini di Natale').length, 0);
+  impostaCal(env, coolclub());
+  const r4 = sync(env);
+  assert.equal(r4.riattivati, 0);
+  assert.equal(evTitolo(env, 'Cantelmo: Mercatini di Natale').length, 0);
+
+  // eliminato dall'Owner dal sito: resta eliminato
+  const cec = uno(env, 'Cantelmo: Cecilia Forastieri').id;
+  ok(call(env.ctx, 'eventi.elimina', { id: cec }, env.token));
   sync(env);
-  // solo CoolClub, come sempre
-  impostaCal(env, coolclub().filter(x => x.id !== 'cc-adisu' && x.id !== 'cc-mercatini'));
-  sync(env);
-  assert.equal(eventi(env).some(x => x.titolo === 'Cantelmo: Mercatini di Natale' && x.stato === 'attivo'), false);
+  assert.equal(call(env.ctx, 'eventi.get', { id: cec }, env.token).error.code, 'NOT_FOUND');
 });
 
 test('Cantelmo non raggiungibile o non configurato: CoolClub si sincronizza, nulla di Cantelmo si annulla, l\'errore è nello stato', () => {
@@ -239,10 +273,13 @@ test('Cantelmo non raggiungibile o non configurato: CoolClub si sincronizza, nul
   const id = uno(env, 'Cantelmo: Festa Adisu').id;
   const coro = uno(env, 'Cantelmo: Concerto Coro').id;
   env.state.cantelmo.errore = 'Servizio non disponibile';
-  impostaCal(env, coolclub().concat([tutto('cc-nuovo', 'Cantelmo: Ricercatori alla Spina', 10, 11)]));
+  impostaCal(env, coolclub().concat([tutto('cc-nuovo', 'Cantelmo: Ricercatori alla Spina', 10, 11), tutto('cc-prove', 'Prove audio', 10, 11)]));
   const r = sync(env);
   assert.match(r.cantelmo.errore, /non riuscita: Servizio non disponibile/);
-  assert.equal(r.creati, 1, 'CoolClub continua');
+  assert.equal(r.creati, 1, 'CoolClub continua con gli eventi che non riguardano Cantelmo');
+  assert.equal(evTitolo(env, 'Prove audio').length, 1);
+  assert.equal(evTitolo(env, 'Cantelmo: Ricercatori alla Spina').length, 0, 'con Cantelmo non leggibile non si sa se serve: non entra');
+  assert.equal(r.saltati, 4, 'Legacoop, Mediateca, Mercatini e Ricercatori');
   assert.deepEqual([dettaglio(env, id).titolo, dettaglio(env, id).stato, dettaglio(env, coro).stato], ['Cantelmo: Festa Adisu', 'attivo', 'attivo']);
   env.state.cantelmo.errore = '';
   env.state.cantelmo.irraggiungibile = true;
@@ -263,6 +300,7 @@ test('abbinamento: un solo candidato simile si unisce da solo; più candidati ug
     tutto('cc-opz', 'Cantelmo: Opzione Coolclub (TBC)', 10, 11, { description: 'Da confermare. ' + FONTE })
   ]);
   utente(env, 'viewer@example.com', 'Vera Viewer', 'VIEWER');
+  env.state.calendar.events.forEach(e => vecchio(env, e));   // tutti già in CTRL da prima della 0.18.0
   cantelmo(env, [tutto('ct-k', 'Karaoke Indie', 4, 5, { description: 'load in: 20:00\nfine: 01:00' }),
     tutto('ct-m', 'Magic Show', 8, 9, { description: 'load in: 19:00' }),
     tutto('ct-serata', 'Karaoke Notte Indie', 6, 7, { description: 'load in: 19:30' }),
@@ -306,6 +344,58 @@ test('abbinamento: un solo candidato simile si unisce da solo; più candidati ug
   sync(env);
   assert.ok(!dettaglio(env, magic.id).doppione);
   assert.equal(evTitolo(env, 'Cantelmo: Magic Show').length, 3);
+});
+
+test('regola Cantelmo: un evento CoolClub che riguarda Cantelmo entra solo se è anche in Cantelmo PRODUZIONE', () => {
+  const R = (titolo, luogo = '') => dopo.ctx.CalendarSync.riguardaCantelmo({ titolo, luogo });
+  const dopo = boot([
+    tutto('cc-a', 'Cantelmo: Poetry Slam', 3, 4, { location: 'Officine Cantelmo, Lecce' }),
+    tutto('cc-b', 'Mediateca: Legacoop', 3, 4),
+    tutto('cc-c', 'Cantelmo Maria Mazzotta', 5, 6),
+    tutto('cc-d', 'Serata privata', 5, 6, { location: 'Officine Cantelmo, Lecce' }),
+    tutto('cc-e', 'Cena con Delitto', 5, 6),
+    tutto('cc-f', 'Brancaleone Project', 7, 8, { location: 'MAITO, Via Matteotti, Maglie' }),
+    tutto('cc-g', 'Cantelmo: Concerto Coro', 9, 10, { location: 'Officine Cantelmo, Lecce' }),
+    tutto('cc-h', 'Cantelmo: Magic Show', 12, 13, { location: 'Officine Cantelmo, Lecce' })
+  ]);
+  // il criterio: titolo che inizia con Cantelmo o Mediateca, oppure luogo con Cantelmo
+  for (const [t, l, atteso] of [['Cantelmo: Poetry Slam', '', true], ['Cantelmo Maria Mazzotta', '', true], ['Mediateca: Legacoop', '', true], ['mediateca ordine avv.', '', true],
+    ['Cantelmo: Winterparty CoolClub', 'Officine Cantelmo, Lecce', true], ['Serata privata', 'Officine Cantelmo, Lecce', true],
+    ['Cena con Delitto', '', false], ['Brancaleone Projext (Imaie Uasc)', 'MAITO, Maglie', false], ['Tagliatelle: yaraka', '', false], ['Convegno MUSEO CASTROMEDIANO', '', false], ['Festa a Cantelmo', '', false]]) {
+    assert.equal(R(t, l), atteso, t + ' / ' + l);
+  }
+  cantelmo(dopo, [tutto('ct-g', 'Concerto Coro', 9, 10, { description: 'load in: 19:00' }),
+    tutto('ct-h1', 'Magic Show', 12, 13, { description: 'load in: 19:00' }), tutto('ct-h2', 'Magic Show', 12, 13, { description: 'load in: 20:00' })]);
+  const r = sync(dopo);
+  // Cena con Delitto e Brancaleone (non riguardano Cantelmo) sono già entrati alla prima lettura; ora Concerto Coro e i due Magic Show di Cantelmo
+  assert.equal(r.creati, 3);
+  assert.equal(r.uniti, 1, 'Concerto Coro: CoolClub e Cantelmo sono lo stesso evento');
+  assert.equal(r.saltati, 5, 'Poetry Slam, Legacoop, Maria Mazzotta, Serata privata, Magic Show (due candidati: non si sa quale)');
+  for (const t of ['Cena con Delitto', 'Brancaleone Project']) assert.equal(uno(dopo, t).fonti, 'coolclub', t);
+  assert.equal(uno(dopo, 'Cantelmo: Concerto Coro').fonti, 'coolclub+cantelmo');
+  for (const t of ['Cantelmo: Poetry Slam', 'Mediateca: Legacoop', 'Cantelmo Maria Mazzotta', 'Serata privata']) assert.equal(evTitolo(dopo, t).length, 0, t);
+  assert.equal(evTitolo(dopo, 'Cantelmo: Magic Show').length, 2, 'solo i due di Cantelmo, mai quello di CoolClub');
+  assert.ok(evTitolo(dopo, 'Cantelmo: Magic Show').every(e => e.fonti === 'cantelmo'));
+
+  // quando l'evento compare anche in Cantelmo PRODUZIONE entra, unito, al primo giro
+  cantelmo(dopo, [tutto('ct-g', 'Concerto Coro', 9, 10, { description: 'load in: 19:00' }), tutto('ct-a', 'Poetry Slam', 3, 4, { description: 'load in: 20:00' })]);
+  const r2 = sync(dopo);
+  assert.equal(r2.saltati, 4, 'Poetry Slam non è più saltato');
+  assert.equal(uno(dopo, 'Cantelmo: Poetry Slam').fonti, 'coolclub+cantelmo');
+
+  // gli eventi di CoolClub già in CTRL da prima (con tecnici) restano e continuano a sincronizzarsi dal loro calendario
+  const vecchioEv = tutto('cc-k', 'Cantelmo: Karaoke Indie', 14, 15, { location: 'Officine Cantelmo, Lecce' });
+  vecchio(dopo, vecchioEv);
+  impostaCal(dopo, dopo.state.calendar.events.concat([vecchioEv]));
+  sync(dopo);
+  const k = uno(dopo, 'Cantelmo: Karaoke Indie');
+  utente(dopo, 'federico@example.com', 'Federico Bianchi');
+  ok(call(dopo.ctx, 'staff.gestisci', { evento_id: k.id, azione: 'aggiungi', email: 'federico@example.com' }, dopo.token));
+  impostaCal(dopo, dopo.state.calendar.events.map(e => e.id === 'cc-k' ? { ...e, title: 'Cantelmo: Karaoke Indie Night' } : e));
+  const r3 = sync(dopo);
+  assert.equal(r3.rimossi, 0);
+  const k2 = dettaglio(dopo, k.id);
+  assert.deepEqual([k2.stato, k2.titolo, k2.staff.length], ['attivo', 'Cantelmo: Karaoke Indie Night', 1]);
 });
 
 test('Unisci rifiuta se tutti e due gli eventi hanno già lavoro dentro; Separa divide un evento unito e non si riunisce da solo', () => {

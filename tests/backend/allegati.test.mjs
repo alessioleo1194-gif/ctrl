@@ -17,7 +17,7 @@ function isoDay(offset) {
 function boot() {
   const env = loadBackend({
     adminEmail: ADMIN,
-    calendarEvents: [{ id: 'a@google.com', title: 'Cantelmo: Concerto / prova', allDay: true, start: isoDay(3), end: isoDay(4) }]
+    calendarEvents: [{ id: 'a@google.com', title: 'Teatro: Concerto / prova', allDay: true, start: isoDay(3), end: isoDay(4) }]
   });
   env.ctx.setupProduzione();
   env.token = login(env);
@@ -67,7 +67,7 @@ test('allegati: cartella dell\'evento creata una volta, file su Drive, scarica i
   s = ok(call(env.ctx, 'allegati.carica', { evento_id: env.ev.id, sezione: 'materiale', nome: 'foto.jpg', mime: 'image/jpeg', dati: b64('jpg') }, env.token));
   const folders = [...env.state.drive.folders.values()].filter(f => f.parent === EVENTI);
   assert.equal(folders.length, 1, 'una sola cartella per evento');
-  assert.equal(folders[0].name, `${isoDay(3)} · Cantelmo: Concerto prova`.replace(':', ' ').replace(/\s+/g, ' '));
+  assert.equal(folders[0].name, `${isoDay(3)} · Teatro: Concerto prova`.replace(':', ' ').replace(/\s+/g, ' '));
   const files = [...env.state.drive.files.values()].filter(f => f.parent === folders[0].id);
   assert.deepEqual(files.map(f => f.name).sort(), ['foto.jpg', 'piano-v2.pdf']);
 

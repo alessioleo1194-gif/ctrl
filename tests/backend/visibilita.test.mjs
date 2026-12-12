@@ -16,8 +16,8 @@ function boot() {
   const env = loadBackend({
     adminEmail: ADMIN,
     calendarEvents: [
-      { id: 'p@google.com', title: 'Cantelmo: Passato', allDay: true, start: isoDay(-6), end: isoDay(-5), description: 'Fonico Marco' },
-      { id: 'a@google.com', title: 'Cantelmo: Prossimo', allDay: true, start: isoDay(3), end: isoDay(4), description: 'Luci Giulia' },
+      { id: 'p@google.com', title: 'Teatro: Passato', allDay: true, start: isoDay(-6), end: isoDay(-5), description: 'Fonico Marco' },
+      { id: 'a@google.com', title: 'Teatro: Prossimo', allDay: true, start: isoDay(3), end: isoDay(4), description: 'Luci Giulia' },
       { id: 'b@google.com', title: 'Convegno', allDay: true, start: isoDay(8), end: isoDay(9), description: '' },
       { id: 'c@google.com', title: 'Festival · giorno 1', allDay: true, start: isoDay(12), end: isoDay(13), description: '' },
       { id: 'd@google.com', title: 'Festival · giorno 2', allDay: true, start: isoDay(13), end: isoDay(14), description: '' }
@@ -50,7 +50,7 @@ test('Owner e Production vedono tutti gli eventi, passati compresi, anche senza 
   const prod = utente(env, 'prod@example.com', 'PRODUCTION');
   assert.equal(eventi(env).length, 5);
   assert.deepEqual(titoli(env, prod), titoli(env));
-  assert.ok(eventi(env, prod).some(e => e.titolo === 'Cantelmo: Passato'));
+  assert.ok(eventi(env, prod).some(e => e.titolo === 'Teatro: Passato'));
 });
 
 test('Viewer: vede solo gli eventi assegnati, prossimi e passati; gli altri non compaiono per nome', () => {
@@ -58,9 +58,9 @@ test('Viewer: vede solo gli eventi assegnati, prossimi e passati; gli altri non 
   const v = utente(env, 'viewer@example.com', 'VIEWER');
   assert.deepEqual(eventi(env, v), [], 'senza assegnazioni: elenco vuoto');
 
-  assegna(env, 'Cantelmo: Passato', 'viewer@example.com');
-  assegna(env, 'Cantelmo: Prossimo', 'viewer@example.com');
-  assert.deepEqual(titoli(env, v), ['Cantelmo: Passato', 'Cantelmo: Prossimo']);
+  assegna(env, 'Teatro: Passato', 'viewer@example.com');
+  assegna(env, 'Teatro: Prossimo', 'viewer@example.com');
+  assert.deepEqual(titoli(env, v), ['Teatro: Passato', 'Teatro: Prossimo']);
   assert.equal(JSON.stringify(eventi(env, v)).includes('Convegno'), false, 'il nome di un altro evento non esce in nessun campo');
 
   // aprire un altro evento, anche col link diretto, risponde come se non esistesse
@@ -68,7 +68,7 @@ test('Viewer: vede solo gli eventi assegnati, prossimi e passati; gli altri non 
   assert.equal(r.ok, false);
   assert.equal(r.error.code, 'NOT_FOUND');
   assert.equal(r.error.message, 'Evento non trovato');
-  assert.equal(ok(call(env.ctx, 'eventi.get', { id: idDi(env, 'Cantelmo: Passato') }, v)).titolo, 'Cantelmo: Passato');
+  assert.equal(ok(call(env.ctx, 'eventi.get', { id: idDi(env, 'Teatro: Passato') }, v)).titolo, 'Teatro: Passato');
 
   // lo staff dei suoi eventi si vede, quello degli altri no (non gli arrivano)
   assert.ok(Array.isArray(eventi(env, v)[0].staff));
@@ -88,8 +88,8 @@ test('Viewer: una semplice proposta dal Calendar non apre nulla finché l\'Owner
   const env = boot();
   const v = utente(env, 'marco@example.com', 'VIEWER');          // "Marco" è nella descrizione di Passato
   assert.deepEqual(eventi(env, v), []);
-  ok(call(env.ctx, 'staff.gestisci', { evento_id: idDi(env, 'Cantelmo: Passato'), azione: 'conferma', email: 'marco@example.com' }, env.token));
-  assert.deepEqual(titoli(env, v), ['Cantelmo: Passato']);
+  ok(call(env.ctx, 'staff.gestisci', { evento_id: idDi(env, 'Teatro: Passato'), azione: 'conferma', email: 'marco@example.com' }, env.token));
+  assert.deepEqual(titoli(env, v), ['Teatro: Passato']);
 });
 
 test('Viewer con "vede i documenti di tutti gli eventi": vede tutto l\'elenco; il profilo lo dice al client', () => {

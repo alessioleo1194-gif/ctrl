@@ -152,7 +152,7 @@ test('eventi manuali: creazione, validazione, id testuale, conflitto di versione
   assert.equal(call(env.ctx, 'eventi.create', { titolo: 'X', data: '2026-13-40' }, t).error.code, 'INVALID');
   assert.equal(call(env.ctx, 'eventi.create', { titolo: 'X', data: isoDay(3), ora_inizio: '25:00' }, t).error.code, 'INVALID');
   assert.equal(call(env.ctx, 'eventi.create', { titolo: 'X', data: isoDay(3), data_fine: isoDay(1) }, t).error.code, 'INVALID');
-  const r = call(env.ctx, 'eventi.create', { titolo: 'Concerto', data: isoDay(3), ora_inizio: '21:00', luogo: 'Cantelmo', colore: '#F4511E' }, t);
+  const r = call(env.ctx, 'eventi.create', { titolo: 'Concerto', data: isoDay(3), ora_inizio: '21:00', luogo: 'Teatro', colore: '#F4511E' }, t);
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.match(r.data.id, /^ev_[0-9a-f]{12}$/);
   assert.equal(r.data.colore, '#f4511e');
@@ -197,7 +197,7 @@ test('archiviazione: solo admin; archiviati esclusi dalla lista salvo richiesta'
 test('sync Calendar: crea, gestisce più giorni, tutto il giorno, colori, descrizione HTML, ricorrenze', () => {
   const d1 = isoDay(3), d2 = isoDay(5), d3 = isoDay(8);
   const events = [
-    { id: 'a@google.com', title: 'Cantelmo: Concerto', start: romeTime(d1, '21:00'), end: romeTime(d1, '23:30'), location: 'Officine Cantelmo', description: 'Contatto <b>Mario</b><br>393 000', color: '6' },
+    { id: 'a@google.com', title: 'Teatro: Concerto', start: romeTime(d1, '21:00'), end: romeTime(d1, '23:30'), location: 'Officine Teatro', description: 'Contatto <b>Mario</b><br>393 000', color: '6' },
     { id: 'b@google.com', title: 'Convegno', allDay: true, start: d2, end: isoDay(8), description: '' },
     { id: 'c@google.com', title: 'Notte', start: romeTime(d1, '23:00'), end: romeTime(isoDay(4), '02:00') },
     { id: 'r@google.com', title: 'Prova ricorrente', recurring: true, start: romeTime(d3, '10:00'), end: romeTime(d3, '11:00') },
@@ -207,7 +207,7 @@ test('sync Calendar: crea, gestisce più giorni, tutto il giorno, colori, descri
   const t = login(env);
   const list = call(env.ctx, 'eventi.list', {}, t).data;
   assert.equal(list.length, 5);
-  const conc = list.find(e => e.titolo === 'Cantelmo: Concerto');
+  const conc = list.find(e => e.titolo === 'Teatro: Concerto');
   assert.equal(conc.data, d1);
   assert.equal(conc.ora_inizio, '21:00');
   assert.equal(conc.ora_fine, '23:30');
@@ -250,13 +250,15 @@ test('sync Calendar: aggiorna, toglie dal sito, riattiva, non tocca manuali e ar
   assert.equal(all.find(e => e.titolo === 'Tre').stato, 'archiviato', 'gli archiviati restano tali');
   assert.equal(all.find(e => e.id === manual.id).stato, 'attivo', 'i manuali non vengono toccati');
 
+  // 0.18.0: ciò che è stato tolto dal sito non torna mai più, nemmeno se ricompare sul Calendar
   env.state.calendar.events.push({ id: 'b@google.com', title: 'Due', allDay: true, start: isoDay(6), end: isoDay(7) });
   r = call(env.ctx, 'sync.run', {}, t);
-  assert.equal(r.data.riattivati, 1);
+  assert.equal(r.data.riattivati, 0);
+  assert.equal(call(env.ctx, 'eventi.list', {}, t).data.find(e => e.titolo === 'Due'), undefined);
   r = call(env.ctx, 'sync.run', {}, t);
   assert.deepEqual({ c: r.data.creati, a: r.data.aggiornati, x: r.data.rimossi, ri: r.data.riattivati }, { c: 0, a: 0, x: 0, ri: 0 }, 'seconda sync senza cambi non scrive');
   all = call(env.ctx, 'eventi.list', { archiviati: true }, t).data;
-  assert.equal(all.length, 4);
+  assert.equal(all.length, 3, 'Uno spostato, Tre (archiviato) e Manuale: Due non è tornato');
   const imp = call(env.ctx, 'impostazioni.get', {}, t).data;
   assert.ok(imp.sync.ultimo);
 });

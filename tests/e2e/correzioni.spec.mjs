@@ -47,46 +47,46 @@ async function login(page, env, email = ADMIN) {
 
 
 
-const calendario = () => [{ id: 'a@google.com', title: 'Cantelmo: Salento Jaz', allDay: true, start: isoDay(3), end: isoDay(4), location: 'Cantelmo, Lecce', description: 'Referente Luca' }];
+const calendario = () => [{ id: 'a@google.com', title: 'Teatro: Salento Jaz', allDay: true, start: isoDay(3), end: isoDay(4), location: 'Teatro, Lecce', description: 'Referente Luca' }];
 
 test('evento del Calendar: Modifica corregge titolo, luogo e descrizione; restano dopo la sincronizzazione e se il Calendar cambia si sceglie', async ({ page }, testInfo) => {
   const env = await setup(page, { calendario: calendario() });
   await login(page, env);
-  await page.getByText('Cantelmo: Salento Jaz').first().click();
-  await expect(page.getByRole('heading', { name: 'Cantelmo: Salento Jaz' })).toBeVisible();
+  await page.getByText('Teatro: Salento Jaz').first().click();
+  await expect(page.getByRole('heading', { name: 'Teatro: Salento Jaz' })).toBeVisible();
   await expect(page.getByText('Arriva dal Google Calendar, che CTRL legge soltanto')).toBeVisible();
   await page.getByRole('button', { name: 'Modifica' }).click();
   const dlg = page.locator('dialog[open]');
   // un evento del Calendar non ha orari né colore da cambiare qui: gli orari stanno nella giornata
   await expect(dlg.getByLabel('Ora inizio')).toHaveCount(0);
   await expect(dlg.getByLabel('Colore')).toHaveCount(0);
-  await dlg.getByLabel('Titolo *').fill('Cantelmo: Salento Jazz');
-  await dlg.getByLabel('Luogo').fill('Officine Cantelmo, Lecce');
+  await dlg.getByLabel('Titolo *').fill('Teatro: Salento Jazz');
+  await dlg.getByLabel('Luogo').fill('Officine Teatro, Lecce');
   await dlg.getByRole('button', { name: 'Salva' }).click();
-  await expect(page.getByRole('heading', { name: 'Cantelmo: Salento Jazz' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Teatro: Salento Jazz' })).toBeVisible();
   const info = page.locator('section.card', { hasText: 'Informazioni' }).first();
   await expect(info).toContainText('Modificato da te');
-  await expect(info).toContainText('Calendar: Cantelmo: Salento Jaz');
-  await expect(info).toContainText('Calendar: Cantelmo, Lecce');
+  await expect(info).toContainText('Calendar: Teatro: Salento Jaz');
+  await expect(info).toContainText('Calendar: Teatro, Lecce');
   // sincronizzazione con lo stesso Calendar: la correzione resta
   const t = tokenFor(env, ADMIN);
   dati(apiCall(env, t, 'sync.run', {}));
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Cantelmo: Salento Jazz' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Teatro: Salento Jazz' })).toBeVisible();
   // il Calendar cambia il luogo: differenza segnalata, il mio resta
   env.state.calendar.events = [{ ...calendario()[0], location: 'Teatro Paisiello, Lecce' }];
   dati(apiCall(env, t, 'sync.run', {}));
   await page.reload();
   const avviso = page.locator('.alert-lv', { hasText: 'Il Calendar è cambiato' });
   await expect(avviso).toContainText('Teatro Paisiello, Lecce');
-  await expect(avviso).toContainText('Officine Cantelmo, Lecce');
+  await expect(avviso).toContainText('Officine Teatro, Lecce');
   await page.screenshot({ path: `test-results/correzioni-${testInfo.project.name}.png`, fullPage: true });
   await avviso.getByRole('button', { name: 'Usa quello del Calendar' }).click();
   await expect(page.locator('.alert-lv', { hasText: 'Il Calendar è cambiato' })).toHaveCount(0);
   await expect(page.locator('section.card', { hasText: 'Informazioni' }).first().locator('a[href*="maps"]')).toHaveText('Teatro Paisiello, Lecce');
   // "Ripristina Calendar" sul titolo
   await page.getByRole('button', { name: 'Ripristina Calendar' }).click();
-  await expect(page.getByRole('heading', { name: 'Cantelmo: Salento Jaz' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Teatro: Salento Jaz' })).toBeVisible();
   await expect(page.getByText('Modificato da te')).toHaveCount(0);
 });
 

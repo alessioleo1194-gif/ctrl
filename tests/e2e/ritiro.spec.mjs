@@ -21,9 +21,9 @@ function romeIso(day, hhmm) {
 
 function calendar() {
   return [
-    { id: 'a@google.com', title: 'Cantelmo: Maria Mazzotta', start: romeIso(isoDay(2), '21:00'), end: romeIso(isoDay(2), '23:30'), location: 'Officine Cantelmo, Lecce', description: 'Referente <b>Luca</b>', color: '6' },
+    { id: 'a@google.com', title: 'Teatro: Maria Mazzotta', start: romeIso(isoDay(2), '21:00'), end: romeIso(isoDay(2), '23:30'), location: 'Officine Teatro, Lecce', description: 'Referente <b>Luca</b>', color: '6' },
     { id: 'b@google.com', title: 'Convegno Museo Castromediano', allDay: true, start: isoDay(5), end: isoDay(8), description: 'Roberto - 393 000 0000' },
-    { id: 'c@google.com', title: 'Cantelmo: Swing night con un titolo molto lungo che deve andare a capo senza rompere la riga', allDay: true, start: isoDay(9), end: isoDay(10), location: 'Officine Cantelmo, Lecce' },
+    { id: 'c@google.com', title: 'Teatro: Swing night con un titolo molto lungo che deve andare a capo senza rompere la riga', allDay: true, start: isoDay(9), end: isoDay(10), location: 'Officine Teatro, Lecce' },
     { id: 'd@google.com', title: 'Evento passato', allDay: true, start: isoDay(-5), end: isoDay(-4) }
   ];
 }
@@ -66,7 +66,7 @@ function tokenFor(env, email) {
 }
 const apiCall = (env, token, action, payload) => env.ctx.handleRequest(JSON.stringify({ action, token, payload }));
 
-async function openEvent(page, env, title = 'Cantelmo: Maria Mazzotta') {
+async function openEvent(page, env, title = 'Teatro: Maria Mazzotta') {
   await login(page, env);
   await page.getByText(title).first().click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
@@ -84,7 +84,7 @@ const LISTA = { sezioni: [
 /** Evento con una Material List già scritta; restituisce id evento e produzione. */
 function preparaLista(env) {
   const adm = tokenFor(env, ADMIN);
-  const ev = apiCall(env, adm, 'eventi.list', {}).data.find(e => e.titolo === 'Cantelmo: Maria Mazzotta');
+  const ev = apiCall(env, adm, 'eventi.list', {}).data.find(e => e.titolo === 'Teatro: Maria Mazzotta');
   const pr = apiCall(env, adm, 'produzione.assicura', { evento_id: ev.id }).data;
   const r = apiCall(env, adm, 'documento.salva', { produzione_id: pr.id, tipo: 'materiali', versione: '0', dati: LISTA });
   expect(r.ok, JSON.stringify(r)).toBe(true);
@@ -126,7 +126,7 @@ test('Ritiro: spunto quello che prendo, contatore e filtro; resta dopo il ricari
   expect(presiServer(env, adm, pr)).toEqual(['m1', 'm4']);
   // uscendo non si crea nessun PDF (solo spunte)
   await page.getByRole('link', { name: 'Event', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Cantelmo: Maria Mazzotta' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Teatro: Maria Mazzotta' })).toBeVisible();
   await page.waitForTimeout(800);
   expect(apiCall(env, adm, 'eventi.get', { id: ev.id }).data.allegati.materiale).toHaveLength(0);
   // si torna sul posto: la lista si riapre già in Ritiro, con le spunte

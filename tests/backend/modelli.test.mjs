@@ -13,7 +13,7 @@ function isoDay(offset) {
 }
 
 const CAL = [
-  { id: 'a@google.com', title: 'Cantelmo: Malamore + Lumiero', start: isoDay(3) + 'T17:00:00Z', end: isoDay(3) + 'T22:00:00Z', location: 'Officine Cantelmo, Lecce' },
+  { id: 'a@google.com', title: 'Teatro: Malamore + Lumiero', start: isoDay(3) + 'T17:00:00Z', end: isoDay(3) + 'T22:00:00Z', location: 'Officine Teatro, Lecce' },
   { id: 'b@google.com', title: 'Festival · giorno 1', allDay: true, start: isoDay(10), end: isoDay(12), location: 'Castello Carlo V, Lecce' },
   { id: 'c@google.com', title: 'Festival · giorno 3', allDay: true, start: isoDay(12), end: isoDay(13) }
 ];
@@ -47,7 +47,7 @@ const rows = (env, name) => env.getSS(DB).getSheetByName(name).rows();
 
 
 const assegna = (env, titolo, ...emails) => emails.forEach(email => ok(call(env.ctx, 'staff.gestisci', { evento_id: env.ev(titolo).id, azione: 'aggiungi', email }, env.token)));
-const assicura = (env, titolo = 'Cantelmo') => ok(call(env.ctx, 'produzione.assicura', { evento_id: env.ev(titolo).id }, env.token));
+const assicura = (env, titolo = 'Teatro') => ok(call(env.ctx, 'produzione.assicura', { evento_id: env.ev(titolo).id }, env.token));
 const get = (env, pid, tipo, token = env.token) => call(env.ctx, 'documento.get', { produzione_id: pid, tipo }, token);
 const salvaDoc = (env, pid, tipo, versione, dati, token = env.token) => call(env.ctx, 'documento.salva', { produzione_id: pid, tipo, versione, dati }, token);
 
@@ -88,19 +88,19 @@ test('modello: si crea da un foglio senza spunte, righe vuote e date; si elenca,
 
 test('modello: nome obbligatorio e unico per tipo; rinomina, aggiorna con versione, duplica, elimina (senza cancellare la riga)', () => {
   const env = boot();
-  const m = ok(call(env.ctx, 'modelli.salva', { tipo: 'materiali', nome: 'Cantelmo standard', dati: LISTA }, env.token));
+  const m = ok(call(env.ctx, 'modelli.salva', { tipo: 'materiali', nome: 'Teatro standard', dati: LISTA }, env.token));
   assert.equal(call(env.ctx, 'modelli.salva', { tipo: 'materiali', nome: '  ', dati: LISTA }, env.token).error.code, 'INVALID');
-  assert.equal(call(env.ctx, 'modelli.salva', { tipo: 'materiali', nome: 'cantelmo STANDARD', dati: LISTA }, env.token).error.code, 'INVALID');
-  ok(call(env.ctx, 'modelli.salva', { tipo: 'plan', nome: 'Cantelmo standard', dati: PIANO }, env.token));   // stesso nome, altro tipo: va bene
-  const rn = ok(call(env.ctx, 'modelli.rinomina', { id: m.id, nome: 'Cantelmo 2026' }, env.token));
-  assert.equal(rn.nome, 'Cantelmo 2026');
+  assert.equal(call(env.ctx, 'modelli.salva', { tipo: 'materiali', nome: 'teatro STANDARD', dati: LISTA }, env.token).error.code, 'INVALID');
+  ok(call(env.ctx, 'modelli.salva', { tipo: 'plan', nome: 'Teatro standard', dati: PIANO }, env.token));   // stesso nome, altro tipo: va bene
+  const rn = ok(call(env.ctx, 'modelli.rinomina', { id: m.id, nome: 'Teatro 2026' }, env.token));
+  assert.equal(rn.nome, 'Teatro 2026');
   // aggiornamento del contenuto con la versione letta; una versione vecchia è rifiutata
-  const agg = ok(call(env.ctx, 'modelli.salva', { id: m.id, versione: rn.versione, tipo: 'materiali', nome: 'Cantelmo 2026', dati: { sezioni: [{ id: 's1', nome: 'FOH', righe: [{ id: 'x', voce: 'Stagebox', qta: '1' }] }] } }, env.token));
+  const agg = ok(call(env.ctx, 'modelli.salva', { id: m.id, versione: rn.versione, tipo: 'materiali', nome: 'Teatro 2026', dati: { sezioni: [{ id: 's1', nome: 'FOH', righe: [{ id: 'x', voce: 'Stagebox', qta: '1' }] }] } }, env.token));
   assert.equal(agg.voci, 1);
-  assert.equal(call(env.ctx, 'modelli.salva', { id: m.id, versione: rn.versione, tipo: 'materiali', nome: 'Cantelmo 2026', dati: LISTA }, env.token).error.code, 'CONFLICT');
+  assert.equal(call(env.ctx, 'modelli.salva', { id: m.id, versione: rn.versione, tipo: 'materiali', nome: 'Teatro 2026', dati: LISTA }, env.token).error.code, 'CONFLICT');
   const d1 = ok(call(env.ctx, 'modelli.duplica', { id: m.id }, env.token));
   const d2 = ok(call(env.ctx, 'modelli.duplica', { id: m.id }, env.token));
-  assert.deepEqual([d1.nome, d2.nome], ['Cantelmo 2026 (copia)', 'Cantelmo 2026 (copia 2)']);
+  assert.deepEqual([d1.nome, d2.nome], ['Teatro 2026 (copia)', 'Teatro 2026 (copia 2)']);
   assert.equal(ok(call(env.ctx, 'modelli.get', { id: d1.id }, env.token)).dati.sezioni[0].righe[0].voce, 'Stagebox');
   ok(call(env.ctx, 'modelli.elimina', { id: d1.id }, env.token));
   assert.equal(call(env.ctx, 'modelli.get', { id: d1.id }, env.token).error.code, 'NOT_FOUND');
@@ -111,13 +111,13 @@ test('modello: nome obbligatorio e unico per tipo; rinomina, aggiorna con versio
 
 test('eventi passati: il menu propone i documenti di altri eventi e li restituisce in forma di modello', () => {
   const env = boot();
-  const a = assicura(env, 'Cantelmo');
+  const a = assicura(env, 'Teatro');
   const b = assicura(env, 'Festival · giorno 1');
   ok(salvaDoc(env, a.id, 'materiali', '0', LISTA));
   const l = ok(call(env.ctx, 'modelli.lista', { tipo: 'materiali', escludi_produzione: b.id }, env.token));
   assert.equal(l.recenti.length, 1);
   assert.equal(l.recenti[0].produzione_id, a.id);
-  assert.match(l.recenti[0].titolo, /^Cantelmo/);
+  assert.match(l.recenti[0].titolo, /^Teatro/);
   assert.equal(l.recenti[0].voci, 2);
   // dalla stessa produzione non si propone se stessa
   assert.equal(ok(call(env.ctx, 'modelli.lista', { tipo: 'materiali', escludi_produzione: a.id }, env.token)).recenti.length, 0);

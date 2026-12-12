@@ -112,7 +112,7 @@ test('eliminato dall\'Owner con l\'evento ancora sul Calendar: la sincronizzazio
   assert.equal(rows(env, 'eventi').find(x => x.id === id).aggiornato_da, ADMIN, 'la sincronizzazione non tocca la lapide');
 });
 
-test('sparito dal Calendar: tolto dal sito, non annullato; tornato sul Calendar torna; la sync ripetuta non duplica', () => {
+test('sparito dal Calendar: tolto dal sito, non annullato; se ricompare sul Calendar non torna mai più; la sync ripetuta non duplica', () => {
   const env = boot([tutto('a@g', 'Primo', 3, 4), tutto('b@g', 'Secondo', 5, 6), tutto('c@g', 'Terzo', 7, 8)]);
   sync(env);
   const id = ev(env, 'Secondo').id;
@@ -125,9 +125,9 @@ test('sparito dal Calendar: tolto dal sito, non annullato; tornato sul Calendar 
   assert.deepEqual(eventi(env).map(e => e.titolo), ['Primo', 'Terzo']);
   for (let i = 0; i < 3; i++) { sync(env); assert.equal(tutteLeRighe(env), n, 'giro ' + i); }
   impostaCal(env, [tutto('a@g', 'Primo', 3, 4), tutto('b@g', 'Secondo', 5, 6), tutto('c@g', 'Terzo', 7, 8)]);
-  assert.equal(sync(env).riattivati, 1);
-  assert.equal(ev(env, 'Secondo').id, id, 'lo stesso evento, non uno nuovo');
-  assert.equal(tutteLeRighe(env), n);
+  assert.equal(sync(env).riattivati, 0, '0.18.0: ciò che è stato tolto non torna');
+  assert.deepEqual(eventi(env).map(e => e.titolo), ['Primo', 'Terzo']);
+  assert.equal(tutteLeRighe(env), n, 'né un evento nuovo: la riga eliminata resta la lapide');
 });
 
 test('lettura sospetta: un calendario che torna vuoto con molti eventi attivi non svuota il sito', () => {

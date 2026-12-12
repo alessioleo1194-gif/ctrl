@@ -48,7 +48,7 @@ async function login(page, env, email = ADMIN) {
 
 
 
-const calendario = () => [{ id: 'b@google.com', title: 'Cantelmo: Brit', allDay: true, start: isoDay(4), end: isoDay(5), location: 'Cantelmo', description: '' }];
+const calendario = () => [{ id: 'b@google.com', title: 'Teatro: Brit', allDay: true, start: isoDay(4), end: isoDay(5), location: 'Teatro', description: '' }];
 
 /** La riga dell'evento nell'elenco; sul telefono prima si torna all'elenco come farebbe una persona. */
 async function rigaInElenco(page, id, isMobile) {
@@ -62,20 +62,20 @@ test('l\'anteprima in elenco cambia subito dopo Modifica e dopo l\'orario della 
   const mobile = testInfo.project.name === 'mobile';
   const env = await setup(page, { calendario: calendario() });
   await login(page, env);
-  const id = await page.locator('.ev', { hasText: 'Cantelmo: Brit' }).first().getAttribute('data-id');
+  const id = await page.locator('.ev', { hasText: 'Teatro: Brit' }).first().getAttribute('data-id');
   await page.locator(`.ev[data-id="${id}"]`).first().click();
-  await expect(page.getByRole('heading', { name: 'Cantelmo: Brit' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Teatro: Brit' })).toBeVisible();
 
   // titolo e luogo corretti con Modifica
   await page.getByRole('button', { name: 'Modifica' }).click();
   const dlg = page.locator('dialog[open]');
-  await dlg.getByLabel('Titolo *').fill('Cantelmo: Brit Supernova');
-  await dlg.getByLabel('Luogo').fill('Officine Cantelmo, Lecce');
+  await dlg.getByLabel('Titolo *').fill('Teatro: Brit Supernova');
+  await dlg.getByLabel('Luogo').fill('Officine Teatro, Lecce');
   await dlg.getByRole('button', { name: 'Salva' }).click();
-  await expect(page.getByRole('heading', { name: 'Cantelmo: Brit Supernova' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Teatro: Brit Supernova' })).toBeVisible();
   let riga = await rigaInElenco(page, id, mobile);
-  await expect(riga.locator('.t')).toHaveText('Cantelmo: Brit Supernova');
-  await expect(riga.locator('.m')).toContainText('Officine Cantelmo, Lecce');
+  await expect(riga.locator('.t')).toHaveText('Teatro: Brit Supernova');
+  await expect(riga.locator('.m')).toContainText('Officine Teatro, Lecce');
 
   // orario della giornata: compare come Load-in / Load-out
   if (mobile) await riga.click();
@@ -107,8 +107,8 @@ test('versione nuova: compare la barra, aspetta le modifiche aperte, Aggiorna ri
   await swFinto(page);
   const env = await setup(page, { calendario: calendario() });
   await login(page, env);
-  await page.locator('.ev', { hasText: 'Cantelmo: Brit' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Cantelmo: Brit' })).toBeVisible();
+  await page.locator('.ev', { hasText: 'Teatro: Brit' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Teatro: Brit' })).toBeVisible();
   const barra = page.locator('.upd');
   await expect(barra).toHaveCount(0);
 
@@ -126,7 +126,7 @@ test('versione nuova: compare la barra, aspetta le modifiche aperte, Aggiorna ri
   const ricarica = page.waitForEvent('load');
   await page.locator('.upd').getByRole('button', { name: 'Aggiorna' }).click();
   await ricarica;
-  await expect(page.getByRole('heading', { name: 'Cantelmo: Brit' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Teatro: Brit' })).toBeVisible();
   await expect(page.locator('.upd')).toHaveCount(0);
 
   // Più tardi: la barra sparisce e non torna cambiando schermata

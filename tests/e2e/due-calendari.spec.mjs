@@ -13,9 +13,18 @@ const isoDay = (offset) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/
 
 async function setup(page, opzioni = {}) {
   await page.route(/script\.google(usercontent)?\.com/, (r) => r.abort());
-  const env = loadBackend({ adminEmail: ADMIN, calendarEvents: opzioni.calendario || [], cantelmoEvents: opzioni.cantelmo || [] });
+  // `vecchi`: eventi CoolClub di Cantelmo già in CTRL da prima della 0.18.0 (da allora un evento così non nasce più senza il suo corrispondente)
+  const env = loadBackend({ adminEmail: ADMIN, calendarEvents: opzioni.calendario || [], cantelmoEvents: opzioni.vecchi ? [] : (opzioni.cantelmo || []) });
   page.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy|Refused/.test(m.text())) cspErrors.push(m.text()); });
   env.ctx.setupProduzione();
+  if (opzioni.vecchi) {
+    for (const e of (opzioni.calendario || []).filter(x => opzioni.vecchi.includes(x.id))) {
+      env.ctx.Db.insert('eventi', { id: 'ev_old_' + e.id, origine: 'calendar', cal_key: e.id, cal_key_cantelmo: '', titolo: e.title, data: e.start, data_fine: e.start,
+        stato: 'attivo', versione: '1', fonti: 'coolclub', creato_il: '2026-12-01T10:00:00', creato_da: 'calendar', aggiornato_il: '2026-12-01T10:00:00', aggiornato_da: 'calendar' });
+    }
+    env.state.cantelmo.events = opzioni.cantelmo || [];
+    dati(apiCall(env, tokenFor(env, ADMIN), 'sync.run', {}));
+  }
   await page.addInitScript((url) => { window.__CTRL_API__ = url; }, API);
   await page.route(API, async (route) => {
     const req = JSON.parse(route.request().postData());
@@ -72,7 +81,7 @@ const cantelmo = () => [
 const rigaEv = (page, titolo) => page.locator('.ev').filter({ has: page.locator('.t', { hasText: new RegExp('^' + titolo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }) });
 
 test('evento unito: dati di Cantelmo, fonte, descrizione CoolClub sotto, avviso orari; Separa lo divide', async ({ page }, info) => {
-  const env = await setup(page, { calendario: coolclub(), cantelmo: cantelmo() });
+  const env = await setup(page, { calendario: coolclub(), cantelmo: cantelmo(), vecchi: ['cc-k1', 'cc-k2'] });
   await login(page, env);
   const riga = rigaEv(page, 'Cantelmo: Festa Adisu');
   await expect(riga).toHaveCount(1);
@@ -105,7 +114,7 @@ test('evento unito: dati di Cantelmo, fonte, descrizione CoolClub sotto, avviso 
 });
 
 test('possibile doppione: l\'Owner unisce; il Viewer assegnato vede la fonte ma nessun avviso né pulsante', async ({ page }, info) => {
-  const env = await setup(page, { calendario: coolclub(), cantelmo: cantelmo() });
+  const env = await setup(page, { calendario: coolclub(), cantelmo: cantelmo(), vecchi: ['cc-k1', 'cc-k2'] });
   const t = tokenFor(env, ADMIN);
   dati(apiCall(env, t, 'utenti.save', { email: 'viewer@example.com', nome: 'Vera Viewer', ruolo: 'VIEWER' }));
   const lista = dati(apiCall(env, t, 'eventi.list', {}));
