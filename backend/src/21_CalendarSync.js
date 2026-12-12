@@ -288,7 +288,8 @@ var CalendarSync = (function () {
         var ctIgnoto = !!row.cal_key_cantelmo && (!ctCal.letto || ctSospetto);
         var ccSospetto = !!row.cal_key && ccIgnoto;
         // Cantelmo PRODUZIONE comanda: un evento che era anche lì e non c'è più non serve più, anche se CoolClub PRODUZIONE lo ha ancora
-        var ctPersa = !!row.cal_key_cantelmo && !ct && !ctIgnoto;
+        // (solo se la riga risulta ancora di Cantelmo: la vecchia sincronizzazione staccava l'evento senza togliere la chiave, `fonti` diceva già "coolclub": quelli restano)
+        var ctPersa = !!row.cal_key_cantelmo && !ct && !ctIgnoto && /cantelmo/.test(row.fonti || '');
         var presente = (!!cc && !ctPersa) || !!ct || ctIgnoto || ccSospetto;
         if (!presente) {
           if (row.stato !== 'attivo' || row.data < fromIso || row.data > toIso) return;   // fuori finestra o già tolto: resta com'è

@@ -398,6 +398,19 @@ test('regola Cantelmo: un evento CoolClub che riguarda Cantelmo entra solo se è
   assert.deepEqual([k2.stato, k2.titolo, k2.staff.length], ['attivo', 'Cantelmo: Karaoke Indie Night', 1]);
 });
 
+test('0.18.1 · un evento già staccato da Cantelmo prima della 0.18.0 (chiave Cantelmo rimasta nella riga, fonti = coolclub) non viene tolto', () => {
+  const env = boot([tutto('cc-p', 'Cantelmo: Poetry Slam', 5, 6, { location: 'Officine Cantelmo, Lecce', description: FONTE })]);
+  // la vecchia sincronizzazione, quando Cantelmo aveva tolto l'evento, lasciava cal_key_cantelmo nella riga e portava fonti a "coolclub"
+  env.ctx.Db.insert('eventi', { id: 'ev_poetry', origine: 'calendar', cal_key: 'cc-p', cal_key_cantelmo: 'ct-vecchio', titolo: 'Cantelmo: Poetry Slam', data: isoDay(5), data_fine: isoDay(5),
+    stato: 'attivo', versione: '1', fonti: 'coolclub', creato_il: '2026-12-01T10:00:00', creato_da: 'calendar', aggiornato_il: '2026-12-01T10:00:00', aggiornato_da: 'calendar' });
+  utente(env, 'federico@example.com', 'Federico Bianchi');
+  ok(call(env.ctx, 'staff.gestisci', { evento_id: 'ev_poetry', azione: 'aggiungi', email: 'federico@example.com' }, env.token));
+  const r = sync(env);
+  assert.equal(r.rimossi, 0);
+  assert.deepEqual([dettaglio(env, 'ev_poetry').stato, dettaglio(env, 'ev_poetry').staff.length], ['attivo', 1]);
+  assert.equal(sync(env).rimossi, 0, 'neanche alla sincronizzazione dopo');
+});
+
 test('Unisci rifiuta se tutti e due gli eventi hanno già lavoro dentro; Separa divide un evento unito e non si riunisce da solo', () => {
   const env = bootDue();
   sync(env);

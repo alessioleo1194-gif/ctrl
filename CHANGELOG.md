@@ -1,5 +1,11 @@
 # Registro delle modifiche
 
+## 0.18.1 · Correzione: eventi già staccati da Cantelmo non vengono tolti
+
+- La 0.18.0 toglieva dal sito anche gli eventi che la vecchia sincronizzazione aveva già staccato da Cantelmo PRODUZIONE (la riga conservava la vecchia chiave di Cantelmo, `fonti` era già «coolclub»).
+  Ora un evento sparisce da Cantelmo solo se la sua riga risultava ancora di Cantelmo (`fonti` con «cantelmo»). Gli altri restano, come deciso.
+- Test: evento con vecchia chiave Cantelmo e `fonti = coolclub` resta attivo, con i suoi tecnici. Solo server (`CTRL_VERSION` 0.18.1): Apps Script da aggiornare, nessun cambio di schema, nessun cambio all'app.
+
 ## 0.18.0 · Cantelmo PRODUZIONE comanda; il sito (e il report) è solo ciò che si vede
 
 - **Eventi di Cantelmo solo da Cantelmo PRODUZIONE.** Un evento di CoolClub PRODUZIONE che riguarda Cantelmo (titolo che inizia con «Cantelmo» o «Mediateca», oppure luogo con «Cantelmo»)
