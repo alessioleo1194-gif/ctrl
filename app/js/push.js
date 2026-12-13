@@ -37,9 +37,18 @@ export function chiaveInBinario(b64url) {
   return Uint8Array.from(raw, c => c.charCodeAt(0));
 }
 
-async function registrazione() {
-  if (prova()?.registrazione) return prova().registrazione();
-  return navigator.serviceWorker.ready;
+const ATTESA_SW_MS = 6000;
+
+/**
+ * Il service worker pronto a ricevere le notifiche. `navigator.serviceWorker.ready` non si risolve mai se il service worker
+ * non è registrato (prima apertura, registrazione fallita): senza un limite la finestra Notifiche resterebbe su «Caricamento…».
+ */
+export async function registrazione() {
+  const attesaMs = prova()?.attesaMs ?? ATTESA_SW_MS;
+  const pronta = prova()?.registrazione ? prova().registrazione() : navigator.serviceWorker.ready;
+  let timer;
+  const scaduta = new Promise((_, no) => { timer = setTimeout(() => no(new Error('L\'app non è ancora pronta per le notifiche: chiudi CTRL, riaprila e riprova.')), attesaMs); });
+  try { return await Promise.race([pronta, scaduta]); } finally { clearTimeout(timer); }
 }
 
 /** La sottoscrizione di questo telefono, se c'è. */

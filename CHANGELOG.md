@@ -1,5 +1,10 @@
 # Registro delle modifiche
 
+## 0.19.1 · Correzione: finestra Notifiche bloccata se il service worker non è pronto
+
+- Se il service worker non era registrato (prima apertura, registrazione non riuscita) la finestra Notifiche restava su «Caricamento…» per sempre. Ora dopo 6 secondi smette di aspettare: si apre comunque e, se si prova ad attivare, dice «L'app non è ancora pronta per le notifiche: chiudi CTRL, riaprila e riprova».
+- Test: unit (attesa che scade, sottoscrizione assente senza errore) ed e2e (finestra aperta e messaggio). Solo app (`sw.js` 0.19.1): Apps Script non cambia.
+
 ## 0.19.0 · Notifiche push: promemoria della sera prima
 
 - **Ogni sera alle 18:00** parte una notifica per ogni evento di domani: «Domani · <evento>», con il **load-in** e i **tecnici** incaricati («Nessun tecnico assegnato» se mancano).
