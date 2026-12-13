@@ -68,6 +68,12 @@ var ACTIONS = {
   'giorni.aggiungi': { fn: function (u, p) { return Giorni.aggiungi(u, p); } },
   'giorni.rimuovi': { fn: function (u, p) { return Giorni.rimuovi(u, p); } },
 
+  'push.stato': { fn: function (u, p) { return Push.stato(u, p); } },
+  'push.salva': { fn: function (u, p) { return Push.salva(u, p); } },
+  'push.rimuovi': { fn: function (u, p) { return Push.rimuovi(u, p); } },
+  'push.prova': { fn: function (u) { return Push.prova(u); } },
+  'push.anteprima': { fn: function (u, p) { return Push.anteprima(u, p); } },
+
   'accesso.richieste': { fn: function (u) { return Richieste.lista(u); } },
   'accesso.gestisci': { fn: function (u, p) { return Richieste.gestisci(u, p); } },
   'accessi.list': { fn: function (u, p) { return Accessi.list(u, p); } }

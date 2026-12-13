@@ -4,6 +4,10 @@
   publish = "app"
   command = ""
 
+# Funzione che invia le notifiche push (la chiama solo Apps Script, con un segreto condiviso).
+[functions]
+  directory = "netlify/functions"
+
 [[headers]]
   for = "/*"
   [headers.values]

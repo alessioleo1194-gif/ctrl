@@ -6,7 +6,7 @@
  * - ogni cella è testo (formato "@"), così id, date e orari non vengono convertiti;
  * - nessuna riga viene cancellata: si usa stato/eliminato.
  */
-var SCHEMA_VERSION = 12;
+var SCHEMA_VERSION = 13;
 
 var SCHEMA = {
   eventi: ['id', 'origine', 'cal_key', 'titolo', 'data', 'data_fine', 'ora_inizio', 'ora_fine', 'luogo',
@@ -71,6 +71,8 @@ var SCHEMA = {
   // ora_inizio/ora_fine vuoti = segue la giornata. Orari sempre pianificati. Nessuna riga si cancella: eliminato.
   turni: ['id', 'evento_id', 'giorno_id', 'email', 'ora_inizio', 'ora_fine', 'nota', 'eliminato', 'creato_il', 'creato_da',
     'aggiornato_il', 'aggiornato_da', 'versione'],
+  // telefoni che hanno attivato le notifiche push: una riga per endpoint (il browser lo cambia se la sottoscrizione si rinnova). attivo: TRUE/FALSE.
+  push: ['id', 'email', 'endpoint', 'p256dh', 'auth', 'dispositivo', 'attivo', 'creato_il', 'aggiornato_il', 'ultimo_invio', 'errore'],
   sessioni: ['hash', 'email', 'creata', 'scade', 'ultimo_uso', 'dispositivo'],
   condivisioni: ['id', 'hash', 'eventi', 'sezioni', 'mostra_contatti', 'scade', 'revocato', 'creato_da',
     'creato_il', 'ultimo_accesso', 'etichetta'],
