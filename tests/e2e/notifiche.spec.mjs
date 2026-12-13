@@ -137,3 +137,16 @@ test('l\'Owner vede cosa partirebbe stasera, evento per evento', async ({ page }
   await expect(finestra(page).getByText('Nessun tecnico assegnato')).toBeVisible();
   await page.screenshot({ path: `test-results/notifiche-anteprima-${info.project.name}.png` });
 });
+
+test('service worker non pronto: la finestra si apre comunque e il pulsante spiega cosa fare', async ({ page }) => {
+  const env = await setup(page);
+  await page.addInitScript(() => {
+    window.__CTRL_PUSH__ = { ambiente: { ios: false, installata: false, supportata: true }, attesaMs: 300, permessoAttuale: () => 'default',
+      richiediPermesso: async () => 'granted', registrazione: () => new Promise(() => {}) };
+  });
+  await login(page, env);
+  await campanella(page).click();
+  await expect(finestra(page).getByText('Non attive su questo telefono')).toBeVisible();
+  await finestra(page).getByRole('button', { name: 'Attiva notifiche' }).click();
+  await expect(page.locator('#toast')).toContainText('non è ancora pronta');
+});
