@@ -104,7 +104,7 @@ export class CalEvent {
 
 export function createGoogle({ adminEmail = 'admin@example.com', calendarEvents = [], cantelmoEvents = [] } = {}) {
   const state = {
-    props: {}, cache: new Map(), mails: [], triggers: [], spreadsheets: new Map(), now: () => Date.now(),
+    props: {}, cache: new Map(), mails: [], triggers: [], fetches: [], fetchHandler: null, spreadsheets: new Map(), now: () => Date.now(),
     calendar: { id: 'cal@group.calendar.google.com', color: '#9fc6e7', events: calendarEvents },
     // secondo calendario (Cantelmo PRODUZIONE): irraggiungibile = getCalendarById null; errore = getEvents lancia
     cantelmo: { color: '#b39ddb', events: cantelmoEvents, irraggiungibile: false, errore: '' },
@@ -136,6 +136,14 @@ export function createGoogle({ adminEmail = 'admin@example.com', calendarEvents 
       base64Encode: (bytes) => Buffer.from(bytes.map(b => (b + 256) % 256)).toString('base64'),
       newBlob: (bytes, mime, name) => ({ bytes, mime, name })
     },
+    // Rete: ogni chiamata si registra in state.fetches; state.fetchHandler(url, opzioni) può rispondere { code, text } al posto dell'esito "tutti ok".
+    UrlFetchApp: { fetch: (url, opts) => {
+      state.fetches.push({ url, opts });
+      let r;
+      if (state.fetchHandler) r = state.fetchHandler(url, opts);
+      else r = { code: 200, text: JSON.stringify({ risultati: JSON.parse(opts.payload).invii.map(() => ({ stato: 'ok' })) }) };
+      return { getResponseCode: () => r.code, getContentText: () => r.text };
+    } },
     MailApp: { sendEmail: (o) => { state.mails.push(o); } },
     ContentService: {
       MimeType: { JSON: 'application/json' },

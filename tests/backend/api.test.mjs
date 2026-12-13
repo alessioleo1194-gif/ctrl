@@ -46,15 +46,15 @@ const sheetRows = (env, name) => env.getSS(DB_PROD).getSheetByName(name).rows();
 test('setup: crea tabelle, admin, trigger; è idempotente', () => {
   const env = boot();
   const ss = env.getSS(DB_PROD);
-  for (const t of ['eventi', 'attivita', 'materiale', 'canali', 'testi', 'allegati', 'utenti', 'sessioni', 'condivisioni', 'storico', 'config']) {
+  for (const t of ['eventi', 'attivita', 'materiale', 'canali', 'testi', 'allegati', 'utenti', 'sessioni', 'condivisioni', 'storico', 'config', 'push']) {
     assert.ok(ss.getSheetByName(t), 'manca ' + t);
   }
   assert.equal(ss.getSheetByName('Foglio1'), null, 'il foglio iniziale va rimosso');
   assert.equal(ss.tz, 'Europe/Rome');
   assert.equal(env.state.props.ADMIN_EMAIL, ADMIN);
-  assert.equal(env.state.triggers.length, 3);
+  assert.deepEqual(env.state.triggers.map(t => t.fn).sort(), ['backupSettimanale', 'puliziaNotturna', 'pushPromemoria', 'pushPromemoria', 'syncOraria']);
   env.ctx.setupProduzione();
-  assert.equal(env.state.triggers.length, 3, 'nessun trigger duplicato');
+  assert.equal(env.state.triggers.length, 5, 'nessun trigger duplicato');
   assert.equal(sheetRows(env, 'utenti').length, 2, 'intestazione + admin, nessun duplicato');
 });
 

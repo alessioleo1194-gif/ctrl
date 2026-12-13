@@ -14,7 +14,11 @@ var ENVIRONMENTS = {
     FESTIVAL_ID: '10DavyTdm5PDRGJoFzHgJqJjNydEw_DQM',
     BACKUP_ID: '1Dpcp7dkr_KGV6t_yYPNxJAkjjLt7-l1H',
     CALENDAR_ID: 's0qardtva2jj8r09ihdl0gh1qc@group.calendar.google.com',                                        // CoolClub PRODUZIONE (sola lettura)
-    CALENDAR_ID_CANTELMO: '8af8e3910c097743e5f061ea800fb4df4914de1ac7365c6c5fe892fb39d3c0df@group.calendar.google.com'   // Cantelmo PRODUZIONE (sola lettura)
+    CALENDAR_ID_CANTELMO: '8af8e3910c097743e5f061ea800fb4df4914de1ac7365c6c5fe892fb39d3c0df@group.calendar.google.com',   // Cantelmo PRODUZIONE (sola lettura)
+    // Notifiche push: funzione Netlify che invia e chiave pubblica VAPID (non segreti). Il segreto PUSH_SECRET si imposta a mano nelle
+    // Proprietà script e mai qui: senza di esso le notifiche restano spente.
+    PUSH_URL: 'https://ctrl-leo.netlify.app/.netlify/functions/push-invia',
+    VAPID_PUBLIC: 'BIRn79s8lzweKuwM_ooubet31Rgq4UFuR6Q3EEjfHpDsSskmaHt4DNiG4iCcV8Oi6I_PW6Z4sp0ruQGDgWTOSAo'
   },
   test: {
     ENV: 'test',
@@ -96,7 +100,7 @@ function setup_(env) {
   if (!Settings.getRaw('schema_versione')) Settings.setRaw('schema_versione', String(SCHEMA_VERSION));
 
   installTriggers_();
-  log.push('Attività automatiche: sincronizzazione ogni ora, backup ogni lunedì, pulizia sessioni ogni notte');
+  log.push('Attività automatiche: sincronizzazione ogni ora, backup ogni lunedì, pulizia sessioni ogni notte, promemoria push alle 18:00');
 
   var res = CalendarSync.run('setup');
   log.push('Prima sincronizzazione: ' + JSON.stringify(res));
@@ -151,13 +155,16 @@ function migraColori_(log) {
 }
 
 function installTriggers_() {
-  var wanted = { syncOraria: true, backupSettimanale: true, puliziaNotturna: true };
+  var wanted = { syncOraria: true, backupSettimanale: true, puliziaNotturna: true, pushPromemoria: true };
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (wanted[t.getHandlerFunction()]) ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('syncOraria').timeBased().everyHours(1).create();
   ScriptApp.newTrigger('backupSettimanale').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(4).create();
   ScriptApp.newTrigger('puliziaNotturna').timeBased().everyDays(1).atHour(3).create();
+  // promemoria della sera prima: 18:00, e alle 19:00 un secondo tentativo (non reinvia se il primo è andato a buon fine)
+  ScriptApp.newTrigger('pushPromemoria').timeBased().everyDays(1).atHour(18).create();
+  ScriptApp.newTrigger('pushPromemoria').timeBased().everyDays(1).atHour(19).create();
 }
 
 /** Attività automatiche (trigger). */
@@ -167,6 +174,12 @@ function syncOraria() {
 }
 
 function backupSettimanale() { return Backup.run(); }
+
+/** Ogni sera: notifica degli eventi di domani (load-in e tecnici). */
+function pushPromemoria() {
+  try { return Push.promemoria(); }
+  catch (e) { console.error('Promemoria push non inviato: ' + (e && e.message || e)); throw e; }
+}
 
 /** Ogni notte: sessioni scadute, accessi scaduti, registro oltre 180 giorni. */
 function puliziaNotturna() {

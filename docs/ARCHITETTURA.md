@@ -118,6 +118,18 @@ Il popup (`app/js/stats-popup.js`) si aggancia a `nomeTag` solo se chi guarda è
 | `syncOraria` | ogni ora | legge il Calendar da 30 giorni fa a 365 giorni avanti |
 | `backupSettimanale` | lunedì ore 4 | copia il database in `BACKUP/`, ne tiene 8 |
 | `puliziaNotturna` | ogni notte ore 3 | elimina le sessioni scadute, chiude gli accessi scaduti, pulisce il registro oltre 180 giorni |
+| `pushPromemoria` | ogni sera ore 18 e ore 19 | notifica push per ogni evento di domani (vedi sotto); alle 19 riprova solo se alle 18 non è andata |
+
+## Notifiche push (0.19.0)
+
+- **Percorso**: trigger Apps Script (`Push.promemoria`, `backend/src/29_Push.js`) → funzione Netlify `push-invia` (`netlify/functions`, libreria `web-push`) → servizio push del browser → service worker (`app/sw.js`, eventi `push` e `notificationclick`).
+  Apps Script sa chi lavora domani; Netlify ha la chiave VAPID privata.
+- **Dati**: scheda `push` (un telefono per riga: `endpoint`, chiavi, `attivo`). Le chiavi non tornano mai al browser. `config.push_promemoria` = ultimo giorno già notificato.
+- **Segreti** (mai nel repository): Netlify `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`, `PUSH_SECRET`; Proprietà script `PUSH_SECRET`. `PUSH_URL` e `VAPID_PUBLIC` (non segreti) li scrive `setupProduzione` dal blocco `ENVIRONMENTS`.
+  Il server di test non ha `PUSH_URL`: lì le notifiche sono spente.
+- **Destinatari**: tecnici con un turno attivo nella giornata di domani + tutti gli utenti attivi con ruolo OWNER o PRODUCTION. Eventi: solo attivi (non archiviati né eliminati), giornata non `fuori_calendario`.
+- **Sicurezza**: la funzione risponde solo con l'intestazione `x-ctrl-secret` giusta, accetta solo endpoint di Google, Mozilla, Apple e Microsoft, al massimo 200 invii per chiamata. Un telefono che risponde 404/410 si disattiva da solo.
+- **iPhone**: le notifiche funzionano solo dall'app aggiunta alla schermata Home (iOS 16.4 o successivo), con il permesso chiesto da un tocco. A ogni push si mostra sempre una notifica.
 
 ## Limiti noti
 

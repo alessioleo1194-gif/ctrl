@@ -1,5 +1,19 @@
 # Registro delle modifiche
 
+## 0.19.0 · Notifiche push: promemoria della sera prima
+
+- **Ogni sera alle 18:00** parte una notifica per ogni evento di domani: «Domani · <evento>», con il **load-in** e i **tecnici** incaricati («Nessun tecnico assegnato» se mancano).
+  La ricevono i tecnici con un turno quel giorno **e sempre l'Owner e chi ha ruolo Production** (oggi Alessio e Cesare), anche se non sono assegnati. Conta il ruolo, non il nome.
+  Un secondo tentativo alle 19:00 riprova solo se alle 18:00 l'invio è fallito (il promemoria di un giorno parte una volta sola).
+- **Load-in**: prima quello scritto nel Production Plan, poi quello della giornata se l'evento arriva da Cantelmo PRODUZIONE, poi un «Load-in hh:mm» nella descrizione; altrimenti l'orario d'inizio, scritto «Inizio».
+- **Campanella** nella barra (per tutti, anche i tecnici): attiva o disattiva le notifiche su quel telefono, invia una notifica di prova, elenca i telefoni attivi. L'Owner vede anche cosa partirebbe stasera. Su iPhone spiega che serve prima «Aggiungi alla schermata Home».
+- Il tocco sulla notifica apre CTRL sull'evento. Il service worker mostra sempre una notifica a ogni push (Safari revoca il permesso a chi non lo fa).
+- **Invio**: funzione Netlify `netlify/functions/push-invia.mjs` (libreria `web-push` 4.0.0, versione bloccata). Chiave VAPID privata e segreto condiviso **solo** nelle variabili d'ambiente di Netlify e nelle Proprietà script, mai nel repository. Accetta solo servizi push noti (Google, Mozilla, Apple, Microsoft).
+- Schema 13: nuova scheda `push` (un telefono per riga, mai cancellata: `attivo`). Nuovi trigger `pushPromemoria` (18:00 e 19:00). Nuove azioni `push.stato`, `push.salva`, `push.rimuovi`, `push.prova`, `push.anteprima`.
+- **Per attivarle in produzione servono passaggi a mano** (variabili Netlify, proprietà script, aggiornare Apps Script, eseguire `setupProduzione`): vedi la PR. Senza il segreto le notifiche restano spente e la finestra lo dice.
+- Test: 13 backend (registro, destinatari, load-in, eventi esclusi, una volta sola, telefoni non più validi, prova, anteprima, trigger), 5 della funzione Netlify (con la cifratura vera di web-push provata senza rete), 2 sul browser, 10 e2e su desktop e telefono.
+  Non provato: l'invio reale a un telefono vero (richiede le chiavi in Netlify e un telefono con CTRL installata).
+
 ## 0.18.1 · Correzione: eventi già staccati da Cantelmo non vengono tolti
 
 - La 0.18.0 toglieva dal sito anche gli eventi che la vecchia sincronizzazione aveva già staccato da Cantelmo PRODUZIONE (la riga conservava la vecchia chiave di Cantelmo, `fonti` era già «coolclub»).
