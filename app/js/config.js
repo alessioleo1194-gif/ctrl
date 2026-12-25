@@ -25,3 +25,10 @@ export function apiUrl() {
   if (typeof window !== 'undefined' && '__CTRL_API__' in window) return window.__CTRL_API__;
   return API[environment()] || '';
 }
+
+/**
+ * Notifiche push: nascoste per ora (richiesta di Alessio, 25/12/2026). Il codice resta: per riaccenderle basta `true` qui.
+ * Nei test `window.__CTRL_PUSH__` le mostra comunque, così la funzione continua a essere provata.
+ */
+export const NOTIFICHE_VISIBILI = false;
+export const notificheVisibili = () => NOTIFICHE_VISIBILI || (typeof window !== 'undefined' && '__CTRL_PUSH__' in window);

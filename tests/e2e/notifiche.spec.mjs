@@ -150,3 +150,11 @@ test('service worker non pronto: la finestra si apre comunque e il pulsante spie
   await finestra(page).getByRole('button', { name: 'Attiva notifiche' }).click();
   await expect(page.locator('#toast')).toContainText('non è ancora pronta');
 });
+
+test('0.19.2 · campanella nascosta: nella barra non c\'è, il resto della barra resta', async ({ page }) => {
+  const env = await setup(page);
+  await login(page, env);
+  await expect(page.getByRole('button', { name: 'Esci' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Impostazioni' })).toBeVisible();
+  await expect(campanella(page)).toHaveCount(0);
+});

@@ -242,22 +242,27 @@ test('statistiche del popup: giornate lavorate, future e ore del mese corrente',
 });
 
 test('statistiche: gli eventi annullati e gli altri mesi non contano', () => {
+  // date relative: la sincronizzazione legge solo da 30 giorni fa in avanti, con una data fissa il test scadrebbe.
+  // Il 20 del mese prossimo, guardato dal 18 dello stesso mese (le statistiche sono del mese in corso).
+  const [anno, mese] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date()).split('-').map(Number);
+  const prossimo = mese === 12 ? `${anno + 1}-01` : `${anno}-${String(mese + 1).padStart(2, '0')}`;
+  const adesso = `${prossimo}-18T12:00`;
   const env = loadBackend({ adminEmail: ADMIN, calendarEvents: [
-    { id: 'a@g', title: 'Concerto', allDay: true, start: '2026-11-20', end: '2026-11-21', description: '' }
+    { id: 'a@g', title: 'Concerto', allDay: true, start: `${prossimo}-20`, end: `${prossimo}-21`, description: '' }
   ] });
   env.ctx.setupProduzione();
   env.token = login(env);
   utente(env, 'marco@example.com', 'Marco Serra');
   const e = ok(call(env.ctx, 'eventi.list', {}, env.token))[0];
   assegna(env, e, 'marco@example.com');
-  assert.equal(stat(env, '2026-11-18T12:00').persone[0].giornate_future, 1);
+  assert.equal(stat(env, adesso).persone[0].giornate_future, 1);
   ok(call(env.ctx, 'eventi.stato', { id: e.id, stato: 'annullato' }, env.token));
-  assert.deepEqual(stat(env, '2026-11-18T12:00').persone, [], 'annullato: nessun conteggio');
+  assert.deepEqual(stat(env, adesso).persone, [], 'annullato: nessun conteggio');
   ok(call(env.ctx, 'eventi.stato', { id: e.id, stato: 'attivo' }, env.token));
-  assert.equal(stat(env, '2026-11-18T12:00').persone[0].giornate_future, 1);
+  assert.equal(stat(env, adesso).persone[0].giornate_future, 1);
   env.state.calendar.events = [];
   ok(call(env.ctx, 'sync.run', {}, env.token));   // sparito dal Calendar: tolto dal sito, fuori anche dai conteggi
-  assert.deepEqual(stat(env, '2026-11-18T12:00').persone, [], 'eliminato: nessun conteggio');
+  assert.deepEqual(stat(env, adesso).persone, [], 'eliminato: nessun conteggio');
 });
 
 test('0.18.0 · il report conta solo gli eventi visibili sul sito: archiviare o eliminare toglie le date, ripristinare le rimette', () => {
