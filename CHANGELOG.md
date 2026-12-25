@@ -1,5 +1,10 @@
 # Registro delle modifiche
 
+## 0.19.2 · Campanella delle notifiche nascosta per ora
+
+- Su richiesta di Alessio la campanella non compare più nella barra, per nessuno: le notifiche push si riprendono più avanti. Il codice resta; per riaccenderla basta `NOTIFICHE_VISIBILI = true` in `app/js/config.js`.
+- Test: la campanella non c'è nella barra; i test delle notifiche continuano a girare. Corretto un test delle statistiche con una data fissa (20/11), uscita dalla finestra di 30 giorni della sincronizzazione: ora usa date relative. Solo app (`sw.js` 0.19.2): Apps Script non cambia.
+
 ## 0.19.1 · Correzione: finestra Notifiche bloccata se il service worker non è pronto
 
 - Se il service worker non era registrato (prima apertura, registrazione non riuscita) la finestra Notifiche restava su «Caricamento…» per sempre. Ora dopo 6 secondi smette di aspettare: si apre comunque e, se si prova ad attivare, dice «L'app non è ancora pronta per le notifiche: chiudi CTRL, riaprila e riprova».

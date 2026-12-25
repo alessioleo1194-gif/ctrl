@@ -1,5 +1,5 @@
 import { api, session, setAuthLostHandler, ApiError } from './api.js';
-import { environment, apiUrl } from './config.js';
+import { environment, apiUrl, notificheVisibili } from './config.js';
 import { h, icon, toast, loading } from './ui.js';
 import { renderLogin } from './views/login.js';
 import { renderList, segnaSelezionato } from './views/events.js';
@@ -136,7 +136,7 @@ function topbar() {
     h('a', { class: 'brand', href: '#/', 'aria-label': 'CTRL, torna agli eventi' }, h('span', { class: 'keycap' }, 'CTRL')),
     env === 'test' ? h('span', { class: 'env-badge', title: 'Ambiente di prova: i dati non sono quelli reali' }, 'TEST') : null,
     h('div', { class: 'grow' }),
-    h('button', { class: 'iconbtn', title: 'Notifiche', 'aria-label': 'Notifiche', onclick: apriNotificheLazy }, icon('bell')),
+    notificheVisibili() ? h('button', { class: 'iconbtn', title: 'Notifiche', 'aria-label': 'Notifiche', onclick: apriNotificheLazy }, icon('bell')) : null,
     store.user?.permessi?.report ? h('a', { class: 'iconbtn', href: '#/report', title: 'Staff Work Report', 'aria-label': 'Staff Work Report' }, icon('report')) : null,
     isAdmin ? h('a', { class: 'iconbtn', href: '#/impostazioni', title: 'Impostazioni', 'aria-label': 'Impostazioni' }, icon('gear')) : null,
     h('button', { class: 'iconbtn', title: 'Esci', 'aria-label': 'Esci', onclick: logout }, icon('logout'))
